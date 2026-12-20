@@ -1,0 +1,5 @@
+ Lista de Imóveis da Caixa
+
+N° do imóvel;UF;Cidade;Bairro;Endereço;Preço;Valor de avaliação;Desconto;Financiamento;Descrição;Modalidade de venda;Link de acesso
+1444400000001;SP;CAMPINAS ;JARDIM TESTE;RUA EXEMPLO, N. 10;120.000,00;250.000,00;52.00;Sim;Apartamento, 0.00 de área total, 45.00 de área privativa, 2 qto(s), 1 vaga(s) de garagem.;Venda Direta Online;https://venda-imoveis.caixa.gov.br/sistema/detalhe-imovel.asp?hdnOrigem=index&hdnimovel=1444400000001
+1444400000002;SP;SAO JOSE DOS CAMPOS;CENTRO;RUA MODELO, N. 5;90.500,00;180.000,00;49.72;Não;Casa, 120.00 de área total, 70.00 de área privativa, 3 qto(s).;Leilão SFI - Edital Único;

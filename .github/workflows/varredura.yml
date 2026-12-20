@@ -1,0 +1,73 @@
+# Varredura do Radar de Leilões.
+# Frequência: variável RADAR_FREQUENCIA = "diaria" (padrão) ou "semanal" (roda só às segundas).
+# Segredos opcionais: GEMINI_API_KEY (IA que lê os editais) e RADAR_AVISOS (o app grava ao ligar os avisos).
+name: Varredura de leilões
+
+on:
+  schedule:
+    - cron: '23 9 * * *'     # todo dia às 06h23 de Brasília
+  workflow_dispatch:
+    inputs:
+      fontes:
+        description: 'Fontes separadas por vírgula (vazio = todas): vendasgov,bb,cehas,caixa,emgea'
+        required: false
+        default: ''
+  push:
+    paths: ['data/entrada/caixa/**']   # planilha da Caixa enviada pelo app ou pelo computador
+
+permissions:
+  contents: write
+
+concurrency:
+  group: varredura
+  cancel-in-progress: false
+
+jobs:
+  varrer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Conferir a frequência
+        id: freq
+        env:
+          FREQ: ${{ vars.RADAR_FREQUENCIA }}
+          EVENTO: ${{ github.event_name }}
+        run: |
+          if [ "$EVENTO" = "schedule" ] && [ "$FREQ" = "semanal" ] && [ "$(date -u +%u)" != "1" ]; then
+            echo "Frequência semanal: hoje não é segunda. Nada a fazer."; echo "rodar=nao" >> "$GITHUB_OUTPUT"
+          else echo "rodar=sim" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.freq.outputs.rodar == 'sim'
+        uses: actions/checkout@v4
+      - if: steps.freq.outputs.rodar == 'sim'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Instalar o leitor de PDF (editais)
+        if: steps.freq.outputs.rodar == 'sim'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
+      - if: steps.freq.outputs.rodar == 'sim'
+        run: npm ci --no-audit --no-fund || npm install --no-audit --no-fund
+      - if: steps.freq.outputs.rodar == 'sim'
+        run: npm test
+      - name: Varrer as fontes
+        if: steps.freq.outputs.rodar == 'sim'
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          RADAR_AVISOS: ${{ secrets.RADAR_AVISOS }}
+          RADAR_IA: ${{ vars.RADAR_IA }}
+          RADAR_MODELO: ${{ vars.RADAR_MODELO }}
+          RADAR_SITE: ${{ vars.RADAR_SITE }}
+          RADAR_FONTES: ${{ github.event_name == 'push' && 'caixa' || inputs.fontes }}
+          MAX_IA: '20'
+        run: node coletor/varrer.mjs
+      - name: Gravar os dados
+        if: steps.freq.outputs.rodar == 'sim'
+        run: |
+          git config user.name "radar-de-leiloes[bot]"
+          git config user.email "radar-de-leiloes@users.noreply.github.com"
+          git add data/
+          if git diff --cached --quiet; then echo "Nada mudou"; exit 0; fi
+          git commit -m "Varredura $(date -u +%Y-%m-%dT%H:%MZ)"
+          for i in 1 2 3; do git pull --rebase -q && git push && break; sleep 5; done

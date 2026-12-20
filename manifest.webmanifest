@@ -1,0 +1,12 @@
+{
+  "name": "Radar de Leilões",
+  "short_name": "Leilões",
+  "description": "Imóveis em leilão e venda direta de fontes oficiais, com triagem de riscos do edital.",
+  "lang": "pt-BR",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0f1720",
+  "theme_color": "#0f1720",
+  "icons": [{ "src": "icones/icone.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Radar de Leilões</title>
+  <meta name="description" content="Imóveis em leilão e venda direta de fontes oficiais, com triagem de riscos do edital.">
+  <meta name="theme-color" content="#0f1720">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icones/icone.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icones/icone.svg">
+  <link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+  <header class="topo">
+    <div class="marca"><img src="icones/icone.svg" alt="" width="32" height="32"><div><h1>Radar de Leilões</h1><small id="atualizado">carregando…</small></div></div>
+    <button id="btVarrer" class="bt-icone" title="Varrer agora" aria-label="Varrer agora">🔄</button>
+  </header>
+
+  <nav class="abas" role="tablist">
+    <button data-aba="lista" class="ativa">🏠 Imóveis</button>
+    <button data-aba="funil">📋 Meu funil</button>
+    <button data-aba="fontes">🛰️ Fontes</button>
+    <button data-aba="aprender">📚 Aprender</button>
+    <button data-aba="ajustes">⚙️ Ajustes</button>
+  </nav>
+
+  <main>
+    <section id="aba-lista" class="aba ativa">
+      <details id="painelFiltros" class="cartao filtros">
+        <summary>🔎 Filtros <span id="resumoFiltros" class="cinza"></span></summary>
+        <div class="grade-filtros">
+          <label>Região
+            <select id="fModo">
+              <option value="brasil">Brasil inteiro</option>
+              <option value="ufs">Estados escolhidos</option>
+              <option value="cidade">Cidade</option>
+              <option value="raio">Cidade + raio em km</option>
+            </select>
+          </label>
+          <div id="blocoUfs" class="chips" hidden></div>
+          <label id="blocoCidade" hidden>Cidade
+            <input id="fCidade" list="listaCidades" placeholder="Digite e escolha: Campinas (SP)">
+            <datalist id="listaCidades"></datalist>
+          </label>
+          <label id="blocoRaio" hidden>Raio: <b id="valorRaio">50</b> km
+            <input id="fRaio" type="range" min="5" max="500" step="5" value="50">
+          </label>
+          <div><span class="rotulo">Tipo</span><div id="fTipos" class="chips"></div></div>
+          <div><span class="rotulo">Natureza da venda</span><div id="fNaturezas" class="chips"></div></div>
+          <div><span class="rotulo">Risco (triagem)</span><div id="fRiscos" class="chips"></div></div>
+          <div><span class="rotulo">Fonte</span><div id="fFontes" class="chips"></div></div>
+          <div class="linha">
+            <label>Preço mín. (R$)<input id="fPrecoMin" type="number" inputmode="numeric" min="0" step="1000"></label>
+            <label>Preço máx. (R$)<input id="fPrecoMax" type="number" inputmode="numeric" min="0" step="1000"></label>
+          </div>
+          <div class="linha">
+            <label>Desconto mínimo (%)<input id="fDesconto" type="number" inputmode="numeric" min="0" max="95"></label>
+            <label>Ordem<select id="fOrdem"></select></label>
+          </div>
+          <label>Palavra (bairro, rua, "piscina"…)<input id="fTexto" type="search"></label>
+          <label class="check"><input id="fNovos" type="checkbox"> Só os novos da última varredura</label>
+          <div class="linha"><button id="btLimpar" class="bt-sec">Limpar filtros</button><button id="btAvisoFiltros" class="bt-sec">🔔 Usar estes filtros nos avisos</button></div>
+        </div>
+      </details>
+      <p id="contagem" class="cinza"></p>
+      <div id="lista" class="lista"></div>
+      <button id="btMais" class="bt-sec largo" hidden>Mostrar mais</button>
+    </section>
+
+    <section id="aba-funil" class="aba"></section>
+    <section id="aba-fontes" class="aba"></section>
+    <section id="aba-aprender" class="aba"></section>
+    <section id="aba-ajustes" class="aba"></section>
+  </main>
+
+  <dialog id="detalhe" class="detalhe"><div id="detalheConteudo"></div></dialog>
+  <div id="aviso" class="toast" role="status" hidden></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

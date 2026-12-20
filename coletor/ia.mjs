@@ -1,0 +1,29 @@
+// Segunda opinião por IA sobre o edital (opcional). Usa a chave que existir nos segredos do repositório:
+// GEMINI_API_KEY (escolhida pelo usuário), ANTHROPIC_API_KEY ou OPENAI_API_KEY. RADAR_IA escolhe quando houver mais de uma.
+// A IA só pode citar o que está no texto: cada risco vem com o trecho copiado do edital, e o app mostra isso.
+import { perguntarJSON, PROVEDORES } from '../js/ia.js';
+import { SISTEMA_IA, SCHEMA_IA, validarIA } from '../js/analise-ia.js';
+
+const CHAVES = { gemini: ['GEMINI_API_KEY'], claude: ['ANTHROPIC_API_KEY'], openai: ['OPENAI_API_KEY'] };
+const chaveDe = (p) => (CHAVES[p] || []).map((n) => process.env[n]).find(Boolean);
+
+export function provedor() {
+  const pedido = process.env.RADAR_IA;
+  if (pedido && CHAVES[pedido]) return chaveDe(pedido) ? pedido : null;
+  return ['gemini', 'claude', 'openai'].find((p) => chaveDe(p)) || null;
+}
+
+let fetchDeTeste = null;
+export function usarFetchDeTeste(f) { fetchDeTeste = f; }
+
+export async function analisarDocumento({ titulo, texto }) {
+  const p = provedor();
+  if (!p) return null;
+  const modelo = process.env.RADAR_MODELO || PROVEDORES[p].modeloPadrao;
+  const corte = 60000;
+  const usuario = `IMÓVEL / EDITAL: ${titulo}\n\nTEXTO (${texto.length > corte ? 'cortado nos primeiros ' + corte + ' caracteres' : 'completo'}):\n${texto.slice(0, corte)}`;
+  const r = await perguntarJSON({ provedor: p, chave: chaveDe(p), modelo, ...(fetchDeTeste ? { f: fetchDeTeste } : {}) },
+    { sistema: SISTEMA_IA, usuario, schema: SCHEMA_IA, maxTokens: 6000 });
+  const v = validarIA(r.json, texto);
+  return v ? { ...v, provedor: p, modelo, em: new Date().toISOString() } : null;
+}

@@ -1,0 +1,94 @@
+// Filtros (região, raio), IA conferida contra o texto, avisos e a cifra dos segredos do GitHub.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { passa, FILTRO_VAZIO, proximaData } from '../js/filtros.js';
+import { indiceMunicipios, acharMunicipio, distanciaKm, ufsNoRaio } from '../js/regiao.js';
+import { validarIA } from '../js/analise-ia.js';
+import { lerValor, tipoDe, normalizar } from '../js/util.js';
+import { montarAvisos, enviar, lerConfig } from '../coletor/avisos.mjs';
+
+const municipios = JSON.parse(readFileSync(new URL('../data/municipios.json', import.meta.url), 'utf8'));
+const mun = indiceMunicipios(municipios);
+
+test('municípios do IBGE: acha cidade sem acento e calcula distância', () => {
+  const campinas = acharMunicipio(mun, 'CAMPINAS ', 'SP');
+  const sp = acharMunicipio(mun, 'Sao Paulo', 'SP');
+  assert.ok(campinas && sp);
+  const d = distanciaKm(campinas, sp);
+  assert.ok(d > 70 && d < 100, `Campinas–São Paulo deu ${d} km`);
+  assert.ok(ufsNoRaio(municipios, sp, 150).includes('SP'));
+  assert.ok(!ufsNoRaio(municipios, sp, 150).includes('BA'));
+});
+
+test('filtro por raio, estado, tipo e preço', () => {
+  const sp = acharMunicipio(mun, 'São Paulo', 'SP');
+  const campinas = { uf: 'SP', cidade: 'Campinas', tipo: 'Casa', preco: 300000, geo: acharMunicipio(mun, 'Campinas', 'SP'), analise: { natureza: 'dono', risco: 'verde' } };
+  const salvador = { ...campinas, uf: 'BA', cidade: 'Salvador', geo: acharMunicipio(mun, 'Salvador', 'BA') };
+  const f = { ...FILTRO_VAZIO, centro: sp, raio_km: 120 };
+  assert.ok(passa(campinas, f));
+  assert.ok(!passa(salvador, f));
+  assert.ok(passa(salvador, { ...FILTRO_VAZIO, ufs: ['BA'] }));
+  assert.ok(!passa(campinas, { ...FILTRO_VAZIO, tipos: ['Apartamento'] }));
+  assert.ok(!passa(campinas, { ...FILTRO_VAZIO, preco_max: 200000 }));
+  assert.ok(passa(campinas, { ...FILTRO_VAZIO, cidade: 'CAMPINAS', ufs: ['SP'] }));
+});
+
+test('próxima data ignora o que já passou', () => {
+  assert.equal(proximaData({ datas: { a: '2000-01-01', b: '2999-01-02T10:00:00' } }), '2999-01-02');
+});
+
+test('IA: descarta risco com trecho que não está no texto (a IA não pode inventar)', () => {
+  const texto = 'O imóvel encontra-se ocupado por terceiros e a desocupação corre por conta do adquirente.';
+  const v = validarIA({ natureza: 'dono', resumo: 'x', ocupacao: 'ocupado', condominio_atrasado_paga: 'comprador', iptu_atrasado_paga: 'nao_informado', aceita_financiamento: 'talvez', comissao_leiloeiro_pct: 50, datas: [{ evento: 'Leilão', data: '2027-01-10' }, { evento: 'x', data: 'amanhã' }], vale_seguir: 'com_cuidado',
+    riscos: [{ nivel: 'alto', titulo: 'Ocupado', explica: 'e', trecho: 'O imóvel encontra-se ocupado por terceiros' }, { nivel: 'alto', titulo: 'Inventado', explica: 'e', trecho: 'existe ação de usucapião em andamento contra o banco' }] }, texto);
+  assert.equal(v.riscos.length, 1);
+  assert.equal(v.riscos_descartados, 1);
+  assert.equal(v.aceita_financiamento, 'nao_informado');
+  assert.equal(v.comissao_leiloeiro_pct, null);
+  assert.equal(v.datas.length, 1);
+});
+
+test('utilidades: valores em reais e tipo do imóvel', () => {
+  assert.equal(lerValor('R$ 1.234.567,89'), 1234567.89);
+  assert.equal(lerValor('120.000'), 120000);
+  assert.equal(lerValor('52.00'), 52);
+  assert.equal(tipoDe('Apartamento, 2 qto(s)'), 'Apartamento');
+  assert.equal(tipoDe('Vaga de garagem'), 'Vaga');
+  assert.equal(normalizar('São  JOSÉ'), 'sao jose');
+});
+
+test('avisos: um por imóvel até 3, depois um resumo; só o que passa nos filtros', () => {
+  const im = (i) => ({ id: 'x' + i, titulo: 'Casa ' + i, preco: 100000, cidade: 'Campinas', uf: 'SP', modalidade: 'Venda', analise: { risco: 'verde' } });
+  assert.equal(montarAvisos([im(1), im(2)], { ...FILTRO_VAZIO, ufs: ['SP'] }, { base: 'https://b/' }).length, 2);
+  assert.equal(montarAvisos([im(1)], { ...FILTRO_VAZIO, ufs: ['RJ'] }, { base: 'https://b/' }).length, 0);
+  const r = montarAvisos([1, 2, 3, 4].map(im), FILTRO_VAZIO, { base: 'https://b/' });
+  assert.equal(r.length, 1);
+  assert.match(r[0].titulo, /4 imóveis novos/);
+  assert.equal(montarAvisos([im(1)], FILTRO_VAZIO, { base: 'https://b/' })[0].url, 'https://b/#imovel=x1');
+});
+
+test('avisos: configuração inválida é ignorada; envio usa cada assinatura', async () => {
+  assert.equal(lerConfig('não é json'), null);
+  assert.equal(lerConfig(JSON.stringify({ vapid: { publica: 'a', privada: 'b' }, assinaturas: [] })), null);
+  // chaves VAPID de teste geradas na hora pela própria biblioteca
+  const webpush = (await import('web-push')).default;
+  const chaves = webpush.generateVAPIDKeys();
+  const cfg = lerConfig(JSON.stringify({ vapid: { publica: chaves.publicKey, privada: chaves.privateKey }, assinaturas: [{ endpoint: 'https://push.exemplo/1' }] }));
+  const enviados = [];
+  const r = await enviar(cfg, [{ titulo: 'a' }, { titulo: 'b' }], { enviarFn: async (sub, corpo) => { enviados.push([sub.endpoint, JSON.parse(corpo).titulo]); } });
+  assert.equal(r.enviados, 2);
+  assert.deepEqual(enviados, [['https://push.exemplo/1', 'a'], ['https://push.exemplo/1', 'b']]);
+});
+
+test('cifra dos segredos do GitHub (sealed box) abre com a libsodium', async () => {
+  globalThis.self ??= globalThis;
+  const { selar } = await import('../js/vendor/selar.js');
+  const sodium = createRequire(import.meta.url)('libsodium-wrappers'); // a versão ESM do pacote vem quebrada; a CommonJS funciona
+  await sodium.ready;
+  const par = sodium.crypto_box_keypair();
+  const msg = new TextEncoder().encode('{"vapid":"ç"}');
+  const aberto = sodium.crypto_box_seal_open(selar(msg, par.publicKey), par.publicKey, par.privateKey);
+  assert.equal(new TextDecoder().decode(aberto), '{"vapid":"ç"}');
+});

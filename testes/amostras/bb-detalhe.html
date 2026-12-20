@@ -1,0 +1,443 @@
+<!DOCTYPE HTML>
+<html lang="pt-BR">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no, user-scalable=yes">
+        <meta name="apple-mobile-web-app-title" content="Seu Imóvel BB">
+        <meta name="application-name" content="Seu Imóvel BB">
+        <meta property="og:site_name" content="Seu Imóvel BB">
+        <meta property="og:type" content="website">
+        <meta property="og:image:alt" content="Seu Imóvel BB :: Seu Imóvel BB">
+        <meta name="copyright" content="2026 © Seu Imóvel BB - Todos os direitos reservados">
+        <meta name="audience" content="all">
+        <meta name="description" content="Seu Imóvel BB">
+        <meta name="robots" content="index, follow">
+        <title>Seu Imóvel BB :: Seu Imóvel BB</title>
+        <link type="text/css" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/regular/style.css" rel="stylesheet">
+        <link type="text/css" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/fill/style.css" rel="stylesheet">
+        <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+        <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+        <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css" rel="stylesheet" integrity="sha512-z3gLpd7yknf1YoNbCzqRKc4qyor8gaKU1qmn+CShxbuBusANI9QpRohGBreCFkKxLhei6S9CQXFEbbKuqLg0DA==" crossorigin="anonymous" referrerpolicy="no-referrer">
+        <link href="https://cdnjs.cloudflare.com/ajax/libs/slick-carousel/1.8.1/slick.min.css" rel="stylesheet" integrity="sha512-yHknP1/AwR+yx26cB1y0cjvQUMvEa2PFzt1c9LlS4pRQ5NOTZFWbhBig+X9G9eYW/8m0/4OXNx8pxJ6z57x0dw==" crossorigin="anonymous" referrerpolicy="no-referrer">
+        <link href="https://cdnjs.cloudflare.com/ajax/libs/slick-carousel/1.8.1/slick-theme.min.css" rel="stylesheet" integrity="sha512-17EgCFERpgZKcm0j0fEq1YCJuyAWdz9KUtv1EjVuaOz8pDnh/0nZxmU6BBXwaaxqoi9PQXnRWqlcDB027hgv9A==" crossorigin="anonymous" referrerpolicy="no-referrer">
+        <link href="https://cdnjs.cloudflare.com/ajax/libs/fancybox/3.5.7/jquery.fancybox.min.css" rel="stylesheet" crossorigin="anonymous" referrerpolicy="no-referrer">
+                        <link href="css/base_vs_19.css" rel="stylesheet">
+        <link href="css/imovel_vs_3.css" rel="stylesheet">        <!-- Google Tag Manager -->
+        <script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+                    new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+                j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+                'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+            })(window,document,'script','dataLayer','GTM-T36GZJ6P');</script>
+        <!-- End Google Tag Manager -->
+    </head>
+    <body>
+                <!-- Google Tag Manager (noscript) -->
+        <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-T36GZJ6P" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+        <!-- End Google Tag Manager (noscript) -->
+        <div class="container-fluid box-top">
+            <div class="container ctn-limit pt-md-1">
+                <div class="row">
+                    <div class="col-lg-6 col-md-10 d-flex block-left pt-md-1">
+                        <span class="logomarca"><a href="/"><img class="image-top" src="/imagem/conteudo/lg-padrao.png?1"></a></span>
+                        <span class="pesquisa">
+                            <div class="input-group py-0 my-0">
+                                <span class="input-group-text icone pointer" onClick="_buscar();"><i class="bi bi-search"></i></span>
+                                <input type="text" class="form-control border-0 campo" placeholder="Pesquise um imóvel" aria-label="Pesquise um imóvel" id="_pesquisa" value="">
+                            </div>
+                        </span>
+                    </div>
+                    <div class="col-lg-6 col-md-2 col-12 px-0">
+                        <nav class="navbar navbar-expand-lg navbar-light bg-transparent d-flex justify-lg-content-end justify-content-between">
+                            <a class="navbar-brand d-md-none ps-2 pt-0" href="/" title="Menu">
+                                <span class="logomarca pt-0"><img class="image-top" src="/imagem/conteudo/lg-padrao.png"></span>
+                            </a>
+                            <span class="icone-pesquisa pointer" data-bs-toggle="dropdown" aria-expanded="false" data-bs-auto-close="outside"><i class="bi bi-search"></i></span>
+                            <div class="dropdown">
+                                <form class="dropdown-menu dropdown-menu-end dropdown-search p-4">
+                                    <div class="mb-3">
+                                        <div class="input-group">
+                                            <span class="input-group-text icone pointer" onClick="_buscar();"><i class="bi bi-search"></i></span>
+                                            <input type="text" class="form-control border-0 campo" placeholder="Pesquise um imóvel" aria-label="Pesquise um imóvel" id="_pesquisa-mb" value="">
+                                        </div>
+                                    </div>
+                                    <a class="btn btn-busca" onClick="_buscar();"><i class="bi bi-search"></i> Buscar</a>
+                                </form>
+                            </div>
+                            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#menu-bar" aria-controls="menu-bar">
+                                <i class="bi bi-list"></i>
+                            </button>
+                            <div class="collapse navbar-collapse justify-content-end" id="menu-bar">
+                                <ul class="navbar-nav">
+                                    <li class="class-item nav-color w-sm-100 border-sm-bottom closer">
+                                        <a class="nav-link" href="#" data-bs-toggle="collapse" data-bs-target="#menu-bar" aria-controls="menu-bar"><i class="bi bi-x-lg"></i></a>
+                                    </li>
+                                    <li class="class-item nav-color w-sm-100 border-sm-bottom d-flex justify-content-lg-end justify-content-between align-items-center">
+                                        <a class="nav-link ps-sm-0" href="/catalogo/texto/locação">Venda com Locação</a> <a class="arrow"><i class="bi bi-chevron-right"></i></a>
+                                    </li>
+                                    <li class="class-item nav-color w-sm-100 border-sm-bottom d-flex justify-content-lg-end justify-content-between align-items-center">
+                                        <a class="nav-link ps-sm-0" href="/catalogo/categoria/urbanos">Imóveis Urbanos</a> <a class="arrow"><i class="bi bi-chevron-right"></i></a>
+                                    </li>
+                                    <li class="class-item nav-color w-sm-100 border-sm-bottom d-flex justify-content-lg-end justify-content-between align-items-center">
+                                        <a class="nav-link ps-sm-0" href="/catalogo/categoria/rurais">Imóveis Rurais</a> <a class="arrow"><i class="bi bi-chevron-right"></i></a>
+                                    </li>
+                                    <li class="class-item nav-color w-sm-100 border-sm-bottom d-flex justify-content-lg-end justify-content-between align-items-center">
+                                        <a class="nav-link ps-sm-0" href="/sobre-nos">Sobre Nós</a> <a class="arrow"><i class="bi bi-chevron-right"></i></a>
+                                    </li>
+                                </ul>
+                            </div>
+                        </nav>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="container-fluid box-images">
+            <div class="row d-md-none bg-white py-3">
+                <div class="col-5">
+                    <a class="btn btn-white" onClick="history.back();"><i class="bi bi-chevron-left"></i> Voltar</a>
+                </div>
+                <div class="col-7 text-end compartilhar">
+                    <a class="btn btn-white" onClick="_compartilhar('ID73170 MACEIÓ (AL)Descrição legal: Imóvel Urbano: Prédio Comercial situado Rua do Livramento, 120, Centro,...', 'http://seuimovelbb.com.br/imovel/id/13063');">Compartilhar <i class="bi bi-share ps-2"></i></a>
+                </div>
+            </div>
+            <div class="row">
+                <div class="col-12 p-0">
+                    <div class="container-fluid box-back">
+                        <div class="container pt-4 d-none" id="_voltar">
+                            <button type="button" class="btn btn-bg-white" onClick="history.back();"><i class="bi bi-chevron-left"></i> Voltar</button>
+                        </div>
+                    </div>
+                    <div class="d-block slick-images">
+                        <div class="slick-image"><a href="/imagem/imovel/13063_1.jpg" data-fancybox="gallery0" data-caption="Imagem 1 de 4"><img src="/imagem/imovel/13063_1.jpg" class="h-100 w-100"></a></div><div class="slick-image"><a href="/imagem/imovel/13063_2.jpg" data-fancybox="gallery0" data-caption="Imagem 2 de 4"><img src="/imagem/imovel/13063_2.jpg" class="h-100 w-100"></a></div><div class="slick-image"><a href="/imagem/imovel/13063_3.jpg" data-fancybox="gallery0" data-caption="Imagem 3 de 4"><img src="/imagem/imovel/13063_3.jpg" class="h-100 w-100"></a></div><div class="slick-image"><a href="/imagem/imovel/13063_4.jpg" data-fancybox="gallery0" data-caption="Imagem 4 de 4"><img src="/imagem/imovel/13063_4.jpg" class="h-100 w-100"></a></div>                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="container-fluid box-content pt-4 pb-0">
+            <div class="container ctn-limit pt-lg-4 pb-0">
+                <div class="row">
+                    <div class="col-md-8 col-12">
+                        <nav style="--bs-breadcrumb-divider: '>';" aria-label="breadcrumb">
+                            <ol class="breadcrumb">
+                                <li class="breadcrumb-item"><a href="/"><i class="bi bi-building"></i></a></li>
+                                <li class="breadcrumb-item"><a href="/catalogo/localidade/AL">AL</a></li>
+                                <li class="breadcrumb-item active" aria-current="page">Maceió</li>
+                            </ol>
+                        </nav>
+                    </div>
+                    <div class="col-md-4 text-end compartilhar d-sm-none">
+                        <a href="javascript:void(0);" onClick="_compartilhar('ID73170 MACEIÓ (AL)Descrição legal: Imóvel Urbano: Prédio Comercial situado Rua do Livramento, 120, Centro,...', 'http://seuimovelbb.com.br/imovel/id/13063');">Compartilhar <i class="bi bi-share ps-2"></i></a>
+                    </div>
+                </div>
+            </div>
+            <div class="container ctn-limit titulo py-0 my-0 pt-0 mt-0 ps-1">
+                <span class="tarja-tipo-oferta">Venda com locação simultânea</span>
+            </div>
+            <div class="container ctn-limit py-2 px-3 mb-4">
+                <div class="row">
+                    <div class="col-lg-6 col-12 py-4 ps-md-0 valor">
+                                                <div class="avaliacao py-md-0"></div>
+                        <div class="numero d-flex align-items-center">R$ 24.365.036,95</div>
+                        <div class="titulo">Valor para proposta</div>
+                                            </div>
+                    <div class="col-lg-6 col-12 py-4 px-md-0 acesso">
+                        <div class="row">
+                                                            <div class="col-lg-7 col-12 col-item-2 text-lg-end text-center mb-md-0 mb-2 text-end d-flex align-items-center justify-content-md-end ps-md-0 pe-md-1"><a class="btn btn-ajuda-aceita-bb" href="/central-de-ajuda">Tire suas dúvidas Aqui</a></div>
+                            <div class="col-lg-5 col-12 text-lg-start text-center text-end d-flex align-items-center justify-content-lg-end justify-content-center"><a href="javascript:void(0);" onclick="_redirecionar('http://www.lancenoleilao.com.br/loteVendaDireta.php?idLote=28020')" class="btn btn-access">Saiba mais</a></div>
+                                                    </div>
+                    </div>
+                </div>
+            </div>
+            <div class="container ctn-limit box-description p-4 my-4">
+                <div class="row">
+                    <div class="col-12 px-4">
+                                                <h4 class="pt-4">Descrição</h4>
+                        <div class="py-4">ID73170 MACEIÓ (AL)<br><br>Descrição legal: Imóvel Urbano: Prédio Comercial situado Rua do Livramento, 120, Centro, Maceió AL. Melhor descrito na Transcrição 36.722 do 1° CRI de Maceió AL.<br><br>a) Do imóvel adquirido na presente licitação será obrigatoriamente locado ao BANCO do Brasil S/A, sendo que o Banco do Brasil alugará integralmente o imóvel;<br><br>b) Prazo da Locação: (por até 60 meses);<br><br><br>c) O adquirente se submete às todos os itens previstas na Cláusula 3.2 do ANEXO 7 deste edital;<br><br><br>d) Valor de locação inicialmente estabelecido será de R$ 156.910,84;<br><br><br>e) Caberá ao arrematante, às suas custas e após a compra, quaisquer providências por eventual necessidade de desembaraço e regularização documental do imóvel arrematado, como a regularização da área encontrada na matrícula e no cadastro na Prefeitura, entre outros.<br><br><br>f) Caberá ao arrematante às suas custas a obtenção de novo AVCB (auto de vistoria do corpo de bombeiros) e suas renovações, bem como todas as custas e emolumentos necessários para a obtenção do documento são de responsabilidade do arrematante.<br><br><br>g) Imóvel composto por duas edificações: prédio principal e prédio secundário. Possui 4 elevadores e 2 plataformas elevatórias.<br><br><br>h) Prédio principal composto por 15 pavimentos e uma cobertura (destinada à área técnica)<br><br><br>i) Prédio secundário composto por 2 pavimentos.<br><br><br>j) Imóvel não acessível, cabendo ao arrematante às suas custas eventual necessidade adequações, caso necessário.<br><br><br>k) Não possui AVCB vigente, devendo ser providenciado pelo arrematante às suas custas;<br><br><br>l) O arrematante se declara ciente de que está em curso a realização de obras na agência.<br><br><br>m) Caberá ao arrematante às suas custas pequenas manutenções e reparos de benfeitorias necessárias, quando necessário.<br><br><br>n) O imóvel possui Transcrição a qual obrigatoriamente deverá ser transformada em matrícula para Registro da venda no Cartório de Registro de Imóveis e os procedimentos, despesas e toda documentação necessárias solicitada pelo Cartório Registro de Imóveis para a regularização da pendência ficarão por conta do adquirente;<br><br><br><br></div>
+                        <h4 class="pt-2">Observações</h4>
+                        <div class="pb-2">1. Consulte matrícula do imóvel, documentos adicionais, edital, condições de venda e pagamento no site do Parceiro Vendedor;</div>
+                        <div class="pb-4">2. As imagens dos imóveis são meramente ilustrativas e o objeto da venda a ser considerado na compra é a matrícula do imóvel.</div>
+                                            </div>
+                </div>
+            </div>
+                        <div class="container ctn-limit box-address p-4 pt-2 my-4">
+                <div class="row">
+                    <div class="col-12 px-4">
+                        <h4 class="pt-md-4">Proximidades</h4>
+                        <div class="map" id="_mapa"></div>
+                    </div>
+                </div>
+            </div>
+                    </div>
+                <div class="container-fluid box-similar-highlights">
+            <div class="container ctn-limit">
+                <div class="row">
+                    <div class="col-8">
+                        <h1 class="titulo-secao">Imóveis relacionados</h1>
+                        <div class="linha"> </div>
+                    </div>
+                    <div class="col-4 text-end">
+                        <a class="btn btn-white btn-todos text-center" href="/catalogo">Ver todos</a>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-lg-12 text-center pt-4 px-lg-2 px-0">
+                        <div class="slider py-3">
+                            <div class="card carta">
+    <div class="foto-container">
+        <a href="/imovel/id/13438">
+            <img src="/imagem/imovel/13438_1.jpg" class="card-img-top foto">
+            <div class="container caixa p-3">
+                <div class="row">
+                    <div class="col-6 text-start">
+                        <div class="novidade ">Novidade</div>
+                    </div>
+                    <div class="col-6 text-end">
+                                            </div>
+                </div>
+                <div class="row">
+                    <div class="col-7 text-start">
+                        <div class="tipo"><i class="bi bi-building"></i> Apartamento</div>
+                    </div>
+                    <div class="col-5 text-end">
+                        <div class="aceitabb" style="height: 20px !important; padding: 6px !important;"><img src="/imagem/conteudo/logo-aceitabb.svg" height="8" alt=""></div>
+                    </div>
+                </div>
+            </div>
+        </a>
+    </div>
+    <div class="card-body text-start px-3 py-2">
+        <div class="row">
+            <div class="col-11 text-start">
+                <a href="/imovel/id/13438"><div class="avaliacao">&nbsp;</div></a>
+                <a href="/imovel/id/13438">
+                    <div class="valor">R$ 168.077,55</div>
+                    <div class="valor-rotulo">Valor de lance inicial</div>
+                    <div class="valor-desconto-progressivo d-none">Valor de lance inicial <span class="valor-desconto-progressivo-span">+ Veja descontos extras</span></div>
+                    <div class="valor-aceita-bb d-none">Faça sua oferta</div>
+                </a>
+            </div>
+            <div class="col-1 text-start d-flex align-items-center ps-0">
+                <i class="bi bi-share compartilhar" onClick="_compartilhar('Nº DO BEM: 526902719 MACEIÓ (AL)Descrição: IMÓVEL DE MATRÍCULA 178767 DO 1º REGISTRO GERAL DE IMÓVEIS DE MACEIÓ-', 'http://seuimovelbb.com.br/imovel/id/13438');"></i>
+            </div>
+        </div>
+        <div class="row corpo-evento d-flex align-items-center" onclick='_va("/imovel/id/13438")'>
+            <div>
+                <div class="localidade"><i class="bi bi-geo-alt"></i> Maceió, AL</div>
+                <div class="leilao pt-2 "><i class="ph ph-gavel"></i> Leilão - ID </div>
+                <div class="leilao pt-3 "><i class="bi bi-calendar"></i> Sexta, 18/12 às 10h</div>
+                <div class="leilao pt-2 d-none"><i class="bi bi-currency-dollar"></i> Venda direta - ID </div>
+            </div>
+        </div>
+        <div class="row" onclick='_va("/imovel/id/13438")'>
+            <div class="col-12 py-2">
+                <div class="parceiro">Parceiro: Escritório de Leilões</div>
+            </div>
+        </div>
+    </div>
+</div>                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+                        <div class="container-fluid box-bottom">
+            <div class="container ctn-limit">
+                <div class="row">
+                    <div class="col-lg-6 col-md-6 col-12 col-item-2 pe-lg-0">
+                        <div class="pe-0 pt-2 text-lg-start endereco">
+                            © Banco do Brasil S/A - CNPJ 00.000.000/0001-91 SAUN QD 5 LT B Torres I, II e III Edifício Banco do Brasil Asa Norte, Brasília-DF, Brasil - CEP 70040-912
+                        </div>
+                    </div>
+                    <div class="col-lg-6 col-md-6 col-12 col-item-1 d-flex align-items-center justify-content-md-end">
+                        <div class="class-item nav-color w-ft-sm-100 border-sm-bottom d-md-flex justify-content-md-end justify-content-md-end justify-content-sm-center align-items-md-center">
+                            <a class="nav-link  d-md-inline d-none" target="_blank" href="https://www.bb.com.br/site/politicas-de-uso-e-privacidade/"><i class="ph ph-cookie"></i> Política de Privacidade</a>
+                            <a class="nav-link" href="/parceiros"><i class="ph ph-handshake"></i> Parceiros</a>
+                            <a class="nav-link" href="/central-de-ajuda"><i class="ph ph-question"></i> Central de Ajuda</a>
+                            <a class="nav-link d-md-none d-inline mt-4" target="_blank" href="https://www.bb.com.br/site/politicas-de-uso-e-privacidade/"><i class="ph ph-cookie"></i> Política de Privacidade</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <a href="#top" class="text-center"><i class="bi bi-arrow-up"></i></a>
+        <a href="/central-de-ajuda" class="text-center" id="duvidas"><i class="bi bi-question-circle duvidas-i"></i> <span class="duvidas-span">Dúvidas?</span></a>
+            <div id="modalSharer" class="modal fade" tabindex="-1" role="dialog" aria-labelledby="modalCenterTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold" id="modalLongTitle">Compartilhamento</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="">
+                        Escolha abaixo a opção com a qual deseja compartilhar o conteúdo:
+                        <div class="alert bkg-amarelo-claro mt-2"><div class="d-none" id="_shareTitle"></div><div id="_shareLink"></div></div>
+                    </div>
+                    <div class="d-block py-2 text-center">
+                        <a class="sharer me-4" data-bs-dismiss="modal" onClick="_compartilharWhatsApp();"><i class="bi bi-whatsapp"></i></a>
+                        <a class="sharer" data-bs-dismiss="modal" onClick="_compartilharEmail();"><i class="bi bi-envelope-at"></i></a>
+                    </div>
+                </div>
+                <div class="modal-footer"><a class="btn btn-blue py-2 px-4" id="modalAlertCloser" data-bs-dismiss="modal">Fechar</a></div>
+            </div>
+        </div>
+    </div>
+            <div id="modalAlert" class="modal fade" tabindex="-1" role="dialog" aria-labelledby="modalCenterTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold" id="modalCenterTitle"></h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body"></div>
+                <div class="modal-footer"><button type="button" class="btn btn-blue py-2 px-4" id="modalAlertCloser" data-bs-dismiss="modal">Fechar</button></div>
+            </div>
+        </div>
+    </div>
+    <div id="modalPrompt" class="modal fade" tabindex="-1" role="dialog" aria-labelledby="modalCenterTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold">Redirecionamento</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body"><b class="fw-bold text-dark">ATENÇÃO</b>:<br><br>Você está sendo redirecionado para o site do Parceiro Vendedor.<br></div>
+                <div class="modal-footer"><button type="button" class="btn btn-blue py-2 px-4" data-bs-dismiss="modal" onClick="_abra(_redirecionamento);">Continuar</button></div>
+            </div>
+        </div>
+    </div>
+    <div id="_cppnp" class="d-none">db03eb38c23fc4174896bbcd272f0505</div>
+    <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.8/dist/umd/popper.min.js" integrity="sha384-I7E8VVD/ismYTF4hNIPjVp/Zjvgyol6VFvRkX/vR+Vc4jQkC+hVqc2pM8ODewa9r" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
+    <script src="https://code.jquery.com/jquery-3.7.0.min.js" integrity="sha256-2Pmvv0kuTBOenSvLm6bvfBSSHrUJ+3A7x6P5Ebd07/g=" crossorigin="anonymous"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery.mask/1.14.16/jquery.mask.min.js" integrity="sha512-pHVGpX7F/27yZ0ISY+VVjyULApbDlD0/X0rgGbTqCE7WFW5MezNTWG/dnhtbBuICzsd0WQPgpE4REBLv+UqChw==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/slick-carousel/1.8.1/slick.min.js" integrity="sha512-XtmMtDEcNz2j7ekrtHvOVR4iwwaD6o/FUJe6+Zq+HgcCsk3kj4uSQQR8weQ2QVj1o0Pk6PwYLohm206ZzNfubg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/fancybox/3.5.7/jquery.fancybox.min.js" crossorigin="anonymous"></script>
+    <script src="js/base_vs_3.js"></script>
+    <div id="modalCookies" class="modal modal-lg fade" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" role="dialog" aria-labelledby="modalCenterTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0">
+                <div class="modal-header border-0 modal-cookies-azul modal-cookies-p">
+                    <div class="container">
+                        <div class="row">
+                            <div class="col-11 modal-cookies-titulo">
+                                <img src="/imagem/conteudo/logomarca60x60.png" alt="60x60" width="36" height="36" class="me-2"> Configurar cookies
+                            </div>
+                            <div class="col-1 text-end modal-cookies-titulo">
+                                <a class="text-white pointer" data-bs-dismiss="modal"><i class="ph-fill ph-x-circle"></i></a>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-11 modal-cookies-texto pt-4">
+                                <p>Pensando na sua privacidade, oferecemos a você a opção de decidir como deseja que seus dados de naegação sejam coletados.</p>
+                                <p>Abaixo você personaliza o nível de cooikes. Para conhecer mais como tratamos os cookies, acesse nossa <a target="_blank" href="https://www.bb.com.br/site/politicas-de-uso-e-privacidade/" class="modal-cookies-texto-a">Política de Privacidade</a>.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-body border-0 modal-cookies-p">
+                    <div class="container">
+                        <div class="cookie-wrapper">
+                            <div class="range-vertical-container" id="sliderContainer">
+                                <div class="custom-slider-track"></div>
+                                <div class="custom-slider-progress" id="sliderProgress"></div>
+                                <div class="custom-slider-thumb" id="sliderThumb"></div>
+                                <input type="range" class="range-vertical" min="1" max="3" step="1" id="cookieRange" value="3" oninput="sincronizarLayoutSlider(this.value)">
+                            </div>
+                            <div class="text-blocks">
+                                <div class="text-item" onclick="mudarPeloTexto(3)">
+                                    <h6 class="fw-bold mb-1 text-dark">Cookies para melhor experiência</h6>
+                                    <p class="small text-muted mb-0">A melhor experiência de navegação, com informações relevantes sobre produtos e serviços, vídeos, chatbot e destaques.</p>
+                                </div>
+                                <div class="text-item" onclick="mudarPeloTexto(2)">
+                                    <h6 class="fw-bold mb-1 text-dark">Cookies para um bom funcionamento</h6>
+                                    <p class="small text-muted mb-0">Uma boa experiência de navegação com informações sobre produtos e serviços relevantes para você.</p>
+                                </div>
+                                <div class="text-item" onclick="mudarPeloTexto(1)">
+                                    <h6 class="fw-bold mb-1 text-dark">Cookies essenciais</h6>
+                                    <p class="small text-muted mb-0">Necessários para que o site funcione e não podem ser desativados em nossos sistemas.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 modal-cookies-p modal-cookies-rodape pb-0">
+                    <div class="container">
+                        <div class="row">
+                            <div class="col-11 modal-cookies-rodape">
+                                Conheça a nossa <a target="_blank" href="https://www.bb.com.br/site/politicas-de-uso-e-privacidade/" class="modal-cookies-rodape-a">Política de Privacidade</a>
+                            </div>
+                            <div class="col-1 text-end modal-cookies-titulo text-end pb-2">
+                                <a class="btn modal-cookies-ok" data-bs-dismiss="modal" onclick="_aceitarPrivacidade();">OK</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script>
+        function sincronizarLayoutSlider(valor) {
+            const progress = document.getElementById('sliderProgress');
+            const thumb = document.getElementById('sliderThumb');
+            const containerHeight = document.getElementById('sliderContainer').clientHeight;
+            const paddingEspaco = 10;
+            const alturaUtil = containerHeight - (paddingEspaco * 2);
+
+            if (valor == 3) {
+                progress.style.height = "90%";
+                thumb.style.top = paddingEspaco + "px";
+            } else if (valor == 2) {
+                progress.style.height = "50%";
+                thumb.style.top = (paddingEspaco + (alturaUtil / 2) - 8) + "px";
+            } else if (valor == 1) {
+                progress.style.height = "0%";
+                thumb.style.top = (paddingEspaco + alturaUtil - 16) + "px";
+            }
+        }
+
+        function mudarPeloTexto(valor) {
+            const inputRange = document.getElementById('cookieRange');
+            inputRange.value = valor;
+            sincronizarLayoutSlider(valor);
+        }
+
+        window.addEventListener('load', () => sincronizarLayoutSlider(3));
+        window.addEventListener('resize', () => sincronizarLayoutSlider(document.getElementById('cookieRange').value));
+    </script>
+    <div class="offcanvas offcanvas-bottom border-0 shadow" data-bs-scroll="true" data-bs-backdrop="false" tabindex="-1" id="offcanvasScrolling" aria-labelledby="offcanvasScrollingLabel" style="height: 100px !important;">
+        <div class="offcanvas-body">
+            <div class="container ctn-limit pt-md-2">
+                <div class="row">
+                    <div class="col-md-8 col-12 offcanvas-bottom-texto pt-md-3">
+                        Usamos cookies para segurança, melhor experiência e personalização de conteúdo de acordo com a nossa <a class="offcanvas-bottom-a" target="_blank" href="https://www.bb.com.br/site/politicas-de-uso-e-privacidade/">Política de Privacidade</a>. Clique em CONFIGURAR COOKIES para gerenciar suas preferências
+                    </div>
+                    <div class="col-md-4 col-12 d-md-flex justify-content-md-end">
+                        <a class="btn offcanvas-bottom-btn-1 px-0 me-md-2" data-bs-toggle="modal" data-bs-target="#modalCookies">CONFIGURAR COOKIES</a>
+                        <a class="btn offcanvas-bottom-btn-2 px-0" data-bs-dismiss="offcanvas" aria-label="Close" onclick="_aceitarPrivacidade(3);">PERMITIR TODOS</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script>
+                var offcanvasElementList = [].slice.call(document.querySelectorAll('.offcanvas-bottom'));
+        offcanvasList = offcanvasElementList.map(function (offcanvasEl) {return new bootstrap.Offcanvas(offcanvasEl).show();});
+            </script>
+    <script>
+        $('#duvidas').on('mouseover', function() {
+            $('#duvidas').css('width', '130px');
+            $('.duvidas-span').css('opacity', '1');
+        }).on('mouseout', function() {
+            $('.duvidas-span').css('opacity', '0');
+            $('#duvidas').css('width', '50px');
+        })
+    </script>        <script src="https://code.jquery.com/ui/1.13.2/jquery-ui.min.js"></script>
+        <script src="js/imovel_vs_1.js"></script>
+                    <link href="https://api.mapbox.com/mapbox-gl-js/v3.0.0/mapbox-gl.css" rel="stylesheet">
+            <script src="https://api.mapbox.com/mapbox-gl-js/v3.0.0/mapbox-gl.js"></script>
+                <script type="text/javascript">
+            var _redirecionamento = '';
+                        mapboxgl.accessToken = 'CHAVE-MAPBOX-REMOVIDA';
+            coordenadas = [-35.7388139, -9.6644798];
+            const map = new mapboxgl.Map({container: '_mapa', style: 'mapbox://styles/mapbox/streets-v12', center: coordenadas, zoom: 16});
+            const marker = new mapboxgl.Marker({color: 'red' }).setLngLat(coordenadas).setPopup(new mapboxgl.Popup().setHTML("ID73170 MACEIÓ (AL)Descrição legal: Imóvel Urbano: Prédio Comercial situado Rua do Livramento, 120, Centro,...")).addTo(map);
+                </script>
+            <script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6d0d0229db79249',t:'MTc5Nzc5MjQyMA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6d0d0229db79249',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
