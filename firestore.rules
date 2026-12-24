@@ -1,5 +1,5 @@
 rules_version = '2';
-// Banco do projeto "Apps dos Amigos" (apps-dos-amigos). Radar de Leilões: cada pessoa logada com Google
+// Banco do projeto Firebase "Radares". Radar de Leilões: cada pessoa logada com Google
 // lê e grava só o próprio documento. Chaves de IA, token do GitHub e avisos nunca vêm para cá.
 service cloud.firestore {
   match /databases/{database}/documents {

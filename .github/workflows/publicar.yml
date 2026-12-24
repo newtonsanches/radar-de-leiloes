@@ -1,4 +1,4 @@
-# Publica o app no Firebase (projeto "Apps dos Amigos"): main → site oficial; ramos claude/** → prévia de 7 dias.
+# Publica o app no Firebase (projeto "Radares"): main → site oficial; ramos claude/** → prévia de 7 dias.
 # Os dados da varredura NÃO vão para o Firebase: o app lê do GitHub Pages, que a varredura atualiza.
 # Só publica depois que infra/configurar-firebase.sh rodou e o número do projeto entrou em infra/projeto.json.
 name: Publicar no Firebase

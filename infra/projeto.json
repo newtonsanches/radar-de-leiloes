@@ -1,7 +1,7 @@
 {
-  "projeto": "apps-dos-amigos",
+  "projeto": "radares",
   "numero": null,
   "sites": ["radar-de-leiloes", "radar-leiloes"],
   "conta_publicacao": "radar-leiloes-deploy",
-  "_leia": "\"numero\" é o número do projeto que o infra/configurar-firebase.sh mostra no fim. Enquanto for null, o publicar.yml não publica nada."
+  "_leia": "\"projeto\" e \"numero\" são os que o infra/configurar-firebase.sh mostra no fim (o ID pode não ser exatamente radares se o Google já tiver esse ID). Enquanto numero for null, o publicar.yml não publica nada."
 }

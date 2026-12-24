@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
-# Configuração única do Radar de Leilões no projeto Firebase "Apps dos Amigos" (apps-dos-amigos).
+# Configuração única do Radar de Leilões no projeto Firebase "Radares".
 # Rodar UMA vez no Cloud Shell, depois de criar o projeto e ligar o login com Google no console:
-#   https://shell.cloud.google.com/?show=terminal&project=apps-dos-amigos
+#   https://shell.cloud.google.com/?show=terminal
+# Acha o projeto pelo NOME "Radares" (o ID pode ser radares ou outro que o Google sugeriu, ex.: radares-1a2b3).
+# Para forçar um ID: ... | bash -s MEU-ID
 # Cria (se ainda não existir): banco Firestore em São Paulo, app web, site radar-de-leiloes.web.app
 # (ou radar-leiloes.web.app se o nome estiver ocupado), libera o endereço no login e cria a conta que o
 # GitHub Actions do repositório newtonsanches/radar-de-leiloes usa para publicar, sem chave guardada.
 # Não liga faturamento: se o Google pedir conta de faturamento, o script PARA e avisa, sem cobrar nada.
 set -uo pipefail
-PROJETO=apps-dos-amigos
+NOME="Radares"
+PROJETO="${1:-}"
 REPO=newtonsanches/radar-de-leiloes
 SITES=(radar-de-leiloes radar-leiloes)
 CONTA=radar-leiloes-deploy
@@ -23,7 +26,14 @@ confere() { # roda, e se a resposta falar de faturamento, para
 }
 tenta() { for i in 1 2 3 4 5 6; do confere "$@" && return 0; echo "  (aguardando o Google, tentativa $i)"; sleep 15; done; return 1; }
 
-gcloud config set project "$PROJETO" --quiet >/dev/null 2>&1 || pare "não achei o projeto $PROJETO (ele foi criado com esse ID?)"
+if [ -z "$PROJETO" ]; then
+  ACHADOS=$(gcloud projects list --filter="name=$NOME AND lifecycleState=ACTIVE" --format='value(projectId)' 2>/dev/null)
+  QTD=$(echo "$ACHADOS" | grep -c . || true)
+  [ "$QTD" = "1" ] || pare "achei $QTD projetos com o nome \"$NOME\" ($(echo $ACHADOS)). Crie o projeto no console do Firebase com esse nome, ou rode de novo com o ID no fim: | bash -s ID-DO-PROJETO"
+  PROJETO=$ACHADOS
+fi
+echo "Projeto: $PROJETO"
+gcloud config set project "$PROJETO" --quiet >/dev/null 2>&1 || pare "não achei o projeto $PROJETO"
 NUM=$(gcloud projects describe "$PROJETO" --format='value(projectNumber)') || pare "não consegui ler o projeto $PROJETO"
 TOKEN=$(gcloud auth print-access-token)
 api() { curl -sS -H "Authorization: Bearer $TOKEN" -H "x-goog-user-project: $PROJETO" -H 'content-type: application/json' "$@"; }
@@ -88,4 +98,4 @@ tenta gcloud iam service-accounts add-iam-policy-binding "$DEPLOY" --role=roles/
 
 echo
 echo "✅ PRONTO. Site: https://$SITE.web.app"
-echo "Mande ao Claude esta linha:  NUMERO=$NUM SITE=$SITE"
+echo "Mande ao Claude esta linha:  PROJETO=$PROJETO NUMERO=$NUM SITE=$SITE"
