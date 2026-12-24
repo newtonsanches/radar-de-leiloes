@@ -2,7 +2,7 @@
 // Roda pelo workflow quando o app pede "aviso de teste" (input aviso_teste = sim).
 import { lerConfig, enviar, avisoDeTeste } from './avisos.mjs';
 
-const base = process.env.RADAR_SITE || 'https://newtonsanches.github.io/radar-de-leiloes/';
+const base = process.env.RADAR_SITE || 'https://radar-de-leiloes.web.app/';
 const config = lerConfig();
 if (!config) {
   console.log('Avisos não estão ligados: o segredo RADAR_AVISOS não existe ou está incompleto. No app: ⚙️ Ajustes → Ligar avisos.');

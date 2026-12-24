@@ -16,7 +16,7 @@ O app mora no repositório público `radar-de-leiloes`. Os passos 1 e 2 já fora
 1. Abra https://github.com/newtonsanches/radar-de-leiloes/settings/pages
 2. Em **Source**, escolha **Deploy from a branch**.
 3. Branch: **main**, pasta **/ (root)**. Toque em **Save**.
-4. Em 1 a 2 minutos o app fica em https://newtonsanches.github.io/radar-de-leiloes/
+4. O GitHub Pages (https://newtonsanches.github.io/radar-de-leiloes/) serve os dados da varredura e leva quem abre o app para o endereço oficial, https://radar-de-leiloes.web.app/
 5. No celular, abra o link e use **Adicionar à tela inicial** para instalar.
 
 ## 4. Chave nova do Gemini, para a IA ler os editais (opcional, recomendado)

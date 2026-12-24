@@ -28,7 +28,7 @@ const MAX_DETALHES = Number(process.env.MAX_DETALHES || 600);
 const MAX_EDITAIS = Number(process.env.MAX_EDITAIS || 15);
 const MAX_IA = Number(process.env.MAX_IA || 20);
 const DIAS_GUARDAR_SAIU = 30;
-const BASE_SITE = process.env.RADAR_SITE || 'https://newtonsanches.github.io/radar-de-leiloes/';
+const BASE_SITE = process.env.RADAR_SITE || 'https://radar-de-leiloes.web.app/';
 
 const lerJSON = async (arq, padrao) => { try { return JSON.parse(await readFile(arq, 'utf8')); } catch { return padrao; } };
 const gravarJSON = (arq, obj) => writeFile(arq, JSON.stringify(obj) + '\n');
