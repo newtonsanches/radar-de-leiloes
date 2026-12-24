@@ -30,6 +30,11 @@ export function montarAvisos(novos, filtros, { base }) {
   return [{ titulo: `${bons.length} imóveis novos nos seus filtros`, corpo: `${verdes} sem alertas. Toque para ver a lista.`, url: `${base}#novos`, tag: 'novos' }];
 }
 
+// Aviso de teste, pedido pelo botão "Mandar aviso de teste pelo GitHub" (prova o caminho GitHub → celular).
+export function avisoDeTeste({ base }) {
+  return { titulo: '🔔 Teste do Radar de Leilões', corpo: 'Os avisos estão funcionando. Toque para abrir os ajustes.', url: `${base}#ajustes-avisos`, tag: 'teste' };
+}
+
 export async function enviar(config, avisos, { enviarFn } = {}) {
   if (!config || !avisos.length) return { enviados: 0, falhas: [] };
   webpush.setVapidDetails(config.email || 'mailto:radar-de-leiloes@users.noreply.github.com', config.vapid.publica, config.vapid.privada);

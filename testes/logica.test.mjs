@@ -116,3 +116,18 @@ test('IA: chave errada não vira nova tentativa; todos lotados avisa sobrecarga'
   const lotado = async () => new Response(JSON.stringify({ error: { message: 'overloaded' } }), { status: 503 });
   await assert.rejects(perguntarComReserva({ provedor: 'gemini', chave: 'x', f: lotado }, { sistema: 's', usuario: 'u', schema: {} }, { esperas: [1], dormir: async () => {} }), (e) => e.sobrecarga === true);
 });
+
+test('aviso de teste: abre os ajustes no endereço configurado e só sai com avisos ligados', async () => {
+  const { avisoDeTeste, enviar } = await import('../coletor/avisos.mjs');
+  const a = avisoDeTeste({ base: 'https://exemplo.web.app/' });
+  assert.equal(a.url, 'https://exemplo.web.app/#ajustes-avisos');
+  const mandados = [];
+  const cfg = { vapid: { publica: 'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U', privada: 'UUxI4O8-FbRouAevSmBQ6o18hgE4nSG3qwvJTfKc-ls' }, assinaturas: [{ endpoint: 'https://push.exemplo/1', keys: {} }] };
+  const r = await enviar(cfg, [a], { enviarFn: async (sub, corpo) => mandados.push(JSON.parse(corpo)) });
+  assert.equal(r.enviados, 1);
+  assert.equal(mandados[0].tag, 'teste');
+  const { spawnSync } = await import('node:child_process');
+  const semConfig = spawnSync(process.execPath, [new URL('../coletor/aviso-teste.mjs', import.meta.url).pathname], { env: { ...process.env, RADAR_AVISOS: '' }, encoding: 'utf8' });
+  assert.equal(semConfig.status, 1);
+  assert.match(semConfig.stdout, /Avisos não estão ligados/);
+});

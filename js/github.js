@@ -6,8 +6,8 @@ const API = 'https://api.github.com';
 export const WORKFLOW = 'varredura.yml';
 
 export const PASSOS_TOKEN = [
-  ['Abra a página de novo token do GitHub (entre na sua conta se pedir)', 'https://github.com/settings/personal-access-tokens/new'],
-  ['Token name: "Radar de Leilões". Expiration: 1 ano (ou o prazo que preferir)', null],
+  ['Abra a página de novo token do GitHub (entre na sua conta se pedir). O link já tenta preencher nome, validade de 1 ano e permissões; o que vier vazio, preencha como abaixo', 'https://github.com/settings/personal-access-tokens/new?name=Radar%20de%20Leiloes&description=Botao%20varrer%20e%20avisos%20do%20Radar%20de%20Leiloes&target_name=newtonsanches&expires_in=365&actions=write&contents=write&secrets=write'],
+  ['Token name: "Radar de Leiloes". Expiration: 1 ano (ou o prazo que preferir)', null],
   ['Repository access: "Only select repositories" e escolha radar-de-leiloes', null],
   ['Permissions → Repository permissions: Actions = Read and write; Contents = Read and write; Secrets = Read and write', null],
   ['Toque em "Generate token", copie o token (começa com github_pat_) e cole aqui embaixo', null]
@@ -38,9 +38,10 @@ export async function testar(cfg) {
   return { nome: r.full_name, ramo: r.default_branch, publico: !r.private };
 }
 
-export async function rodarVarredura(cfg, { fontes = '' } = {}) {
+export async function rodarVarredura(cfg, { fontes = '', avisoTeste = false } = {}) {
   const info = await gh(cfg, repo(cfg));
-  await gh(cfg, `${repo(cfg)}/actions/workflows/${WORKFLOW}/dispatches`, { metodo: 'POST', corpo: { ref: info.default_branch, inputs: { fontes } } });
+  const inputs = avisoTeste ? { fontes, aviso_teste: 'sim' } : { fontes };
+  await gh(cfg, `${repo(cfg)}/actions/workflows/${WORKFLOW}/dispatches`, { metodo: 'POST', corpo: { ref: info.default_branch, inputs } });
   return true;
 }
 

@@ -456,6 +456,7 @@ function desenharAjustes() {
       <p>Quando a varredura achar imóvel novo nos seus filtros, chega um aviso. Os filtros dos avisos são os da aba Imóveis no momento em que você liga (toque de novo para atualizar).</p>
       <p class="cinza">${Avisos.suportado() ? 'Este navegador aceita avisos.' : 'Este navegador não aceita avisos. No iPhone: abra no Safari, Compartilhar → Adicionar à Tela de Início, e abra pelo ícone.'} ${E.cfg.avisos ? `Ligados em ${dataBR(E.cfg.avisos.em?.slice(0, 10))}: ${esc(E.cfg.avisos.resumo || '')}.` : 'Desligados.'}</p>
       <div class="linha"><button id="avLigar" class="bt">${E.cfg.avisos ? 'Atualizar filtros dos avisos' : 'Ligar avisos'}</button><button id="avTestar" class="bt-sec">Testar aviso</button></div>
+      ${E.cfg.avisos ? '<div class="linha"><button id="avTestarGH" class="bt-sec">Mandar aviso de teste pelo GitHub</button></div><p class="cinza">Prova o caminho completo (GitHub → celular): o aviso chega em 1 a 3 minutos, mesmo com o app fechado.</p>' : ''}
       <p class="cinza">Os avisos vão para o último aparelho em que você ligou.</p></div>
 
     <div class="cartao"><h3>🧮 Custos padrão (estimativas)</h3>
@@ -464,7 +465,7 @@ function desenharAjustes() {
       <label>Comissão do leiloeiro quando o edital não diz (%)<input id="cCom" type="number" step="0.5" value="${c.comissao_pct}"></label>
       <p class="cinza">O ITBI depende da prefeitura e o cartório, da tabela do estado: ajuste para a sua cidade.</p>
       <button id="cSalvar" class="bt">Salvar</button></div>
-    <p class="cinza centro">Radar de Leilões 1.0.0 · dados de fontes oficiais · triagem, não parecer jurídico</p>`;
+    <p class="cinza centro">Radar de Leilões 1.0.2 · dados de fontes oficiais · triagem, não parecer jurídico</p>`;
 
   $('#iaProv').onchange = () => { E.cfg.ia = { ...E.cfg.ia, provedor: $('#iaProv').value, modelo: null }; desenharAjustes(); };
   $('#iaSalvar').onclick = async () => {
@@ -481,6 +482,10 @@ function desenharAjustes() {
   $('#ghApagar').onclick = () => { E.cfg.github = { repo: E.cfg.github.repo }; guardar('github', E.cfg.github); desenharAjustes(); };
   $('#avLigar').onclick = () => ligarAvisos();
   $('#avTestar').onclick = async () => { try { await Avisos.testarLocal(); } catch (e) { toast(e.message); } };
+  if ($('#avTestarGH')) $('#avTestarGH').onclick = async () => {
+    try { await GH.rodarVarredura(E.cfg.github, { avisoTeste: true }); toast('Pedido enviado. O aviso de teste deve chegar em 1 a 3 minutos.', 8000); }
+    catch (e) { toast('Não consegui pedir o teste: ' + e.message, 8000); }
+  };
   $('#cSalvar').onclick = () => { E.cfg.custos = { itbi_pct: Number($('#cItbi').value), cartorio_pct: Number($('#cCart').value), comissao_pct: Number($('#cCom').value) }; guardar('custos', E.cfg.custos); toast('Salvo.'); };
 }
 
@@ -543,9 +548,27 @@ async function iniciar() {
   $('#atualizado').textContent = at ? `varredura de ${dataBR(at.slice(0, 10))}` : 'sem varredura ainda';
   montarFiltros();
   await aplicar();
+  rotear();
+  window.addEventListener('hashchange', rotear);
+}
+
+// Links diretos: #imovel=ID, #novos, #ajustes, #ajustes-github, #ajustes-avisos, #ajustes-ia.
+// São relativos ao endereço, então valem em qualquer domínio onde o app estiver publicado.
+const ALVOS_AJUSTES = { 'ajustes-github': '#ghToken', 'ajustes-avisos': '#avLigar', 'ajustes-ia': '#iaChave' };
+function rotear() {
   const h = decodeURIComponent(location.hash.slice(1));
   if (h.startsWith('imovel=')) abrirImovel(h.slice(7));
   else if (h === 'novos') { E.filtro.so_novos = true; $('#fNovos').checked = true; aplicar(); }
+  else if (h === 'ajustes' || ALVOS_AJUSTES[h]) {
+    trocarAba('ajustes');
+    const alvo = ALVOS_AJUSTES[h] && $(ALVOS_AJUSTES[h]);
+    if (alvo) {
+      const cartao = alvo.closest('.cartao');
+      cartao?.classList.add('alvo-link');
+      cartao?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      if (alvo.tagName === 'INPUT') setTimeout(() => alvo.focus({ preventScroll: true }), 400);
+    }
+  }
 }
 
 iniciar();

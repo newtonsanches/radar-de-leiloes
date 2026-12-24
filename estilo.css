@@ -102,3 +102,6 @@ table.custos { width: 100%; border-collapse: collapse; margin-bottom: .6rem; }
 /* Fonte que a varredura não conseguiu ler (dados da última leitura boa) */
 .aviso-fonte { background: #3a2f10; color: #ffe3a3; border: 1px solid #7a5d12; border-radius: 12px; padding: 10px 12px; margin: 8px 0; font-size: .92em; line-height: 1.4; }
 @media (prefers-color-scheme: light) { .aviso-fonte { background: #fff4d6; color: #5c4200; border-color: #f0c95a; } }
+
+/* Cartão aberto por link direto (#ajustes-github etc.) */
+.cartao.alvo-link { outline: 2px solid var(--acento2); outline-offset: 2px; }

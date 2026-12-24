@@ -12,6 +12,12 @@ on:
         description: 'Fontes separadas por vírgula (vazio = todas): vendasgov,bb,cehas,caixa,emgea'
         required: false
         default: ''
+      aviso_teste:
+        description: 'Só mandar um aviso de teste para o celular (sem varrer)'
+        required: false
+        type: choice
+        options: [nao, sim]
+        default: nao
   push:
     paths: ['data/entrada/caixa/**']   # planilha da Caixa enviada pelo app ou pelo computador
 
@@ -32,21 +38,30 @@ jobs:
         env:
           FREQ: ${{ vars.RADAR_FREQUENCIA }}
           EVENTO: ${{ github.event_name }}
+          TESTE: ${{ inputs.aviso_teste }}
         run: |
-          if [ "$EVENTO" = "schedule" ] && [ "$FREQ" = "semanal" ] && [ "$(date -u +%u)" != "1" ]; then
+          if [ "$TESTE" = "sim" ]; then
+            echo "Pedido de aviso de teste: não vou varrer."; echo "rodar=teste" >> "$GITHUB_OUTPUT"
+          elif [ "$EVENTO" = "schedule" ] && [ "$FREQ" = "semanal" ] && [ "$(date -u +%u)" != "1" ]; then
             echo "Frequência semanal: hoje não é segunda. Nada a fazer."; echo "rodar=nao" >> "$GITHUB_OUTPUT"
           else echo "rodar=sim" >> "$GITHUB_OUTPUT"; fi
-      - if: steps.freq.outputs.rodar == 'sim'
+      - if: steps.freq.outputs.rodar != 'nao'
         uses: actions/checkout@v4
-      - if: steps.freq.outputs.rodar == 'sim'
+      - if: steps.freq.outputs.rodar != 'nao'
         uses: actions/setup-node@v4
         with:
           node-version: 22
       - name: Instalar o leitor de PDF (editais)
         if: steps.freq.outputs.rodar == 'sim'
         run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
-      - if: steps.freq.outputs.rodar == 'sim'
+      - if: steps.freq.outputs.rodar != 'nao'
         run: npm ci --no-audit --no-fund || npm install --no-audit --no-fund
+      - name: Mandar aviso de teste
+        if: steps.freq.outputs.rodar == 'teste'
+        env:
+          RADAR_AVISOS: ${{ secrets.RADAR_AVISOS }}
+          RADAR_SITE: ${{ vars.RADAR_SITE }}
+        run: node coletor/aviso-teste.mjs
       - if: steps.freq.outputs.rodar == 'sim'
         run: npm test
       - name: Varrer as fontes
