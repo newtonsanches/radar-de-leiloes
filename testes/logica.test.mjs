@@ -131,3 +131,20 @@ test('aviso de teste: abre os ajustes no endereço configurado e só sai com avi
   assert.equal(semConfig.status, 1);
   assert.match(semConfig.stdout, /Avisos não estão ligados/);
 });
+
+test('conta: o que vai para a nuvem e como junta com o aparelho', async () => {
+  const { paraNuvem, mesclarFunil, soNoAparelho } = await import('../js/conta-dados.js');
+  const funil = { a: { etapa: 'interesse', em: '2026-12-24T10:00:00Z', foto: { id: 'a', titulo: 'Casa', analise: { risco: 'verde', nota: 80, pontos: [{ trecho: 'texto longo' }] } } } };
+  const d = paraNuvem({ email: 'Pessoa@Gmail.com', funil, filtro: { modo: 'ufs', so_novos: true }, custos: { itbi_pct: 3 } });
+  assert.deepEqual(Object.keys(d).sort(), ['atualizadoEm', 'custos', 'email', 'filtro', 'funil']);
+  assert.equal(d.email, 'pessoa@gmail.com');
+  assert.equal(d.funil.a.foto.analise.pontos, undefined);      // trechos longos ficam fora
+  assert.equal(d.filtro.so_novos, undefined);                   // "só novos" é do momento, não vai
+  const texto = JSON.stringify(d);
+  for (const proibido of ['chave', 'token', 'github_pat', 'vapid']) assert.ok(!texto.includes(proibido), proibido);
+  const local = { a: { etapa: 'visita', em: '2026-12-24T12:00:00Z' }, b: { etapa: 'interesse', em: '2026-12-20T00:00:00Z' } };
+  const nuvem = { a: { etapa: 'interesse', em: '2026-12-24T11:00:00Z' }, c: { etapa: 'lance', em: '2026-12-21T00:00:00Z' } };
+  assert.equal(soNoAparelho(local, nuvem), 2);
+  const m = mesclarFunil(local, nuvem);
+  assert.equal(m.a.etapa, 'visita'); assert.ok(m.b && m.c);
+});

@@ -1,0 +1,8 @@
+{
+  "name": "radar-de-leiloes-testes-regras",
+  "private": true,
+  "type": "module",
+  "description": "Testes das regras do Firestore no emulador (rodam no publicar.yml).",
+  "scripts": { "test": "node --test regras.test.mjs" },
+  "dependencies": { "@firebase/rules-unit-testing": "^3.0.4", "firebase": "10.14.1" }
+}

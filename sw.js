@@ -1,7 +1,7 @@
 // Service worker: abre offline e recebe os avisos. Trocar VERSAO a cada publicação.
-const VERSAO = 'radar-de-leiloes-1.0.2';
+const VERSAO = 'radar-de-leiloes-1.1.0';
 const ARQUIVOS = ['./', 'index.html', 'estilo.css', 'manifest.webmanifest', 'icones/icone.svg', 'js/app.js', 'js/util.js', 'js/analise.js', 'js/analise-ia.js', 'js/ia.js',
-  'js/regiao.js', 'js/filtros.js', 'js/caixa.js', 'js/github.js', 'js/avisos.js', 'js/vendor/selar.js', 'data/municipios.json'];
+  'js/regiao.js', 'js/filtros.js', 'js/caixa.js', 'js/github.js', 'js/avisos.js', 'js/conta.js', 'js/conta-dados.js', 'js/vendor/selar.js', 'js/vendor/firebase.js', 'data/municipios.json'];
 
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(VERSAO).then((c) => c.addAll(ARQUIVOS)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => {
@@ -9,9 +9,13 @@ self.addEventListener('activate', (e) => {
 });
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
-  if (e.request.method !== 'GET' || url.origin !== location.origin) return;
+  if (e.request.method !== 'GET') return;
+  // No Firebase os dados vêm do GitHub Pages (outro endereço): também guardados para abrir sem internet.
+  const dadosPages = url.origin === 'https://newtonsanches.github.io' && url.pathname.startsWith('/radar-de-leiloes/data/');
+  if (url.origin !== location.origin && !dadosPages) return;
+  if (url.pathname.startsWith('/__/')) return; // login e configuração do Firebase: sempre pela rede
   // Dados da varredura: rede primeiro (frescos), cache se estiver sem internet.
-  if (/\/data\/(?!municipios)/.test(url.pathname)) {
+  if (dadosPages || /\/data\/(?!municipios)/.test(url.pathname)) {
     e.respondWith(fetch(e.request).then((r) => { const c = r.clone(); caches.open(VERSAO).then((k) => k.put(e.request, c)); return r; }).catch(() => caches.match(e.request)));
     return;
   }

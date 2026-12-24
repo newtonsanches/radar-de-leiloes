@@ -1,1 +1,4 @@
 node_modules/
+testes-regras/node_modules/
+publico/
+firebase.emulador.json

@@ -35,6 +35,7 @@ GitHub Pages
 ```
 
 - **Sem servidor e sem banco de dados.** Os dados são arquivos JSON no próprio repositório.
+- **Login Google opcional** (no endereço do Firebase): cada pessoa guarda o próprio funil, filtros e custos na conta (Firestore, regras em `firestore.rules`). Sem login, tudo funciona salvo no aparelho.
 - **Suas chaves ficam no aparelho** (chave de IA, token do GitHub) ou nos *secrets* do GitHub. Nada vai para terceiros.
 - **Dados pessoais:** os editais judiciais trazem nomes e CPF das partes. O coletor apaga o polo passivo e todo CPF e CNPJ antes de gravar.
 

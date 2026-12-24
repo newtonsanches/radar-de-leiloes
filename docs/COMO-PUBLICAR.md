@@ -59,3 +59,12 @@ Com tudo funcionando, e com o seu ok, eu acrescento o app em `apps.json` do repo
 - A aba **🛰️ Fontes** mostra o resultado de cada fonte na última varredura.
 - Histórico das varreduras: https://github.com/newtonsanches/radar-de-leiloes/actions
 - Se o passo "Gravar os dados" falhar com erro 403: abra https://github.com/newtonsanches/radar-de-leiloes/settings/actions, marque **Read and write permissions** em *Workflow permissions* e salve.
+
+## Login com Google (Firebase, projeto "Apps dos Amigos")
+Sem cartão: tudo no plano grátis (Spark). Se algum passo pedir faturamento, pare e avise o Claude.
+1. Criar o projeto: https://console.firebase.google.com/ → **Criar um projeto** → nome **Apps dos Amigos** (ID `apps-dos-amigos`; se vier outro ID, toque no lápis e corrija) → Google Analytics **desligado** → **Criar projeto**.
+2. Ligar o login: https://console.firebase.google.com/project/apps-dos-amigos/authentication/providers → **Vamos começar** (se aparecer) → **Google** → **Ativar** → escolha seu e-mail em *E-mail de suporte* → **Salvar**.
+3. Configurar o resto: abra https://shell.cloud.google.com/?show=terminal&project=apps-dos-amigos, cole a linha abaixo e aperte Enter (se o Google pedir, toque em **Autorizar**):
+   `curl -fsSL https://raw.githubusercontent.com/newtonsanches/radar-de-leiloes/main/infra/configurar-firebase.sh | bash`
+4. No fim aparece `NUMERO=... SITE=...`: mande essa linha ao Claude. Ele grava em `infra/projeto.json`, e o `publicar.yml` passa a publicar.
+
