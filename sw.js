@@ -1,5 +1,5 @@
 // Service worker: abre offline e recebe os avisos. Trocar VERSAO a cada publicação.
-const VERSAO = 'radar-de-leiloes-1.0.0';
+const VERSAO = 'radar-de-leiloes-1.0.1';
 const ARQUIVOS = ['./', 'index.html', 'estilo.css', 'manifest.webmanifest', 'icones/icone.svg', 'js/app.js', 'js/util.js', 'js/analise.js', 'js/analise-ia.js', 'js/ia.js',
   'js/regiao.js', 'js/filtros.js', 'js/caixa.js', 'js/github.js', 'js/avisos.js', 'js/vendor/selar.js', 'data/municipios.json'];
 

@@ -1,7 +1,7 @@
 // Segunda opinião por IA sobre o edital (opcional). Usa a chave que existir nos segredos do repositório:
 // GEMINI_API_KEY (escolhida pelo usuário), ANTHROPIC_API_KEY ou OPENAI_API_KEY. RADAR_IA escolhe quando houver mais de uma.
 // A IA só pode citar o que está no texto: cada risco vem com o trecho copiado do edital, e o app mostra isso.
-import { perguntarJSON, PROVEDORES } from '../js/ia.js';
+import { perguntarComReserva, PROVEDORES } from '../js/ia.js';
 import { SISTEMA_IA, SCHEMA_IA, validarIA } from '../js/analise-ia.js';
 
 const CHAVES = { gemini: ['GEMINI_API_KEY'], claude: ['ANTHROPIC_API_KEY'], openai: ['OPENAI_API_KEY'] };
@@ -13,8 +13,8 @@ export function provedor() {
   return ['gemini', 'claude', 'openai'].find((p) => chaveDe(p)) || null;
 }
 
-let fetchDeTeste = null;
-export function usarFetchDeTeste(f) { fetchDeTeste = f; }
+let fetchDeTeste = null; let opcoesDeTeste = {};
+export function usarFetchDeTeste(f, opcoes = {}) { fetchDeTeste = f; opcoesDeTeste = opcoes; }
 
 export async function analisarDocumento({ titulo, texto }) {
   const p = provedor();
@@ -22,8 +22,9 @@ export async function analisarDocumento({ titulo, texto }) {
   const modelo = process.env.RADAR_MODELO || PROVEDORES[p].modeloPadrao;
   const corte = 60000;
   const usuario = `IMÓVEL / EDITAL: ${titulo}\n\nTEXTO (${texto.length > corte ? 'cortado nos primeiros ' + corte + ' caracteres' : 'completo'}):\n${texto.slice(0, corte)}`;
-  const r = await perguntarJSON({ provedor: p, chave: chaveDe(p), modelo, ...(fetchDeTeste ? { f: fetchDeTeste } : {}) },
-    { sistema: SISTEMA_IA, usuario, schema: SCHEMA_IA, maxTokens: 6000 });
+  // Modelo lotado: tenta de novo depois de 5 s e 15 s e, se seguir lotado, usa o próximo modelo da lista.
+  const r = await perguntarComReserva({ provedor: p, chave: chaveDe(p), modelo, ...(fetchDeTeste ? { f: fetchDeTeste } : {}) },
+    { sistema: SISTEMA_IA, usuario, schema: SCHEMA_IA, maxTokens: 6000 }, opcoesDeTeste);
   const v = validarIA(r.json, texto);
-  return v ? { ...v, provedor: p, modelo, em: new Date().toISOString() } : null;
+  return v ? { ...v, provedor: p, modelo: r.modelo, em: new Date().toISOString() } : null;
 }

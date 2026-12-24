@@ -228,7 +228,11 @@ export async function varrer() {
       try {
         const r = await analisarDocumento({ titulo: `${im.titulo} – ${im.modalidade}`, texto });
         if (r) { await gravarJSON(arqIA, r); im.ia = r; }
-      } catch (e) { rel.avisos.push(`IA (${prov}) em ${chaveIA}: ${e.message}`); if (/limite|429/.test(e.message)) cont.ia = MAX_IA; }
+      } catch (e) {
+        rel.avisos.push(`IA (${prov}) em ${chaveIA}: ${e.message}`);
+        // Cota esgotada ou todos os modelos lotados: para a IA nesta rodada (os que faltam ficam para a próxima).
+        if (e.sobrecarga || /limite|429/.test(e.message)) cont.ia = MAX_IA;
+      }
     }
     if (im.ia?.riscos?.some((r) => r.nivel === 'alto')) im.analise.risco_ia = 'vermelho';
     else if (im.ia?.riscos?.some((r) => r.nivel === 'medio')) im.analise.risco_ia = 'amarelo';

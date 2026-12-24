@@ -56,7 +56,7 @@ export const PROVEDORES = {
 const ANTHROPIC_VERSAO = '2023-06-01';
 
 class ErroIA extends Error {
-  constructor(msg, { status, recusado } = {}) { super(msg); this.status = status; this.recusado = Boolean(recusado); }
+  constructor(msg, { status, recusado, sobrecarga } = {}) { super(msg); this.status = status; this.recusado = Boolean(recusado); this.sobrecarga = Boolean(sobrecarga); }
 }
 
 async function pedir(url, opcoes, f = fetch) {
@@ -149,6 +149,40 @@ export async function perguntarJSON(cfg, { sistema, usuario, schema, maxTokens }
   const json = lerJSON(r.texto);
   if (!json) throw new ErroIA('A IA não devolveu JSON válido');
   return { json, uso: r.uso };
+}
+
+// O modelo está lotado ou fora do ar por um momento (não é chave errada nem cota esgotada).
+export function sobrecarregado(e) {
+  if (!e || e.recusado || [400, 401, 402, 403].includes(e.status)) return false;
+  return [500, 502, 503, 504, 529].includes(e.status) || /high demand|overloaded|unavailable|try again later|sem conexão/i.test(e.message || '');
+}
+// Modelo que não existe (ou saiu do ar): vale tentar o próximo da lista.
+const modeloInexistente = (e) => e?.status === 404 || /not found|is not supported|does not exist|unknown model/i.test(e?.message || '');
+
+const dormirPadrao = (ms) => new Promise((ok) => setTimeout(ok, ms));
+
+// Como perguntarJSON, mas resiste a sobrecarga: tenta de novo com espera e, se o modelo continuar lotado,
+// passa para o próximo modelo da lista do provedor. Devolve também o modelo que respondeu.
+export async function perguntarComReserva(cfg, pedido, { esperas = [5000, 15000], dormir = dormirPadrao, aoTentar } = {}) {
+  const P = PROVEDORES[cfg.provedor];
+  if (!P) throw new ErroIA('IA desconhecida: ' + cfg.provedor);
+  const primeiro = cfg.modelo || P.modeloPadrao;
+  const modelos = [primeiro, ...P.modelos.filter((m) => m !== primeiro)];
+  const falhas = [];
+  for (const modelo of modelos) {
+    for (let t = 0; t <= esperas.length; t++) {
+      try {
+        const r = await perguntarJSON({ ...cfg, modelo }, pedido);
+        return { ...r, modelo, falhas };
+      } catch (e) {
+        if (modeloInexistente(e)) { falhas.push(`${modelo}: não encontrado`); break; }
+        if (!sobrecarregado(e)) throw e;
+        falhas.push(`${modelo}: ${e.message}`);
+        if (t < esperas.length) { aoTentar?.({ modelo, tentativa: t + 2, esperaMs: esperas[t] }); await dormir(esperas[t]); }
+      }
+    }
+  }
+  throw new ErroIA(`Todos os modelos estão lotados agora (${modelos.join(', ')}). Tente mais tarde.`, { sobrecarga: true });
 }
 
 // Testa a chave listando os modelos disponíveis para ela.

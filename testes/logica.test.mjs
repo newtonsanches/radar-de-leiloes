@@ -92,3 +92,27 @@ test('cifra dos segredos do GitHub (sealed box) abre com a libsodium', async () 
   const aberto = sodium.crypto_box_seal_open(selar(msg, par.publicKey), par.publicKey, par.privateKey);
   assert.equal(new TextDecoder().decode(aberto), '{"vapid":"ç"}');
 });
+
+test('IA: modelo lotado tenta de novo e passa para o próximo modelo', async () => {
+  const { perguntarComReserva, PROVEDORES } = await import('../js/ia.js');
+  const pedidos = [];
+  const f = async (url) => {
+    pedidos.push(url);
+    if (url.includes(PROVEDORES.gemini.modelos[0])) return new Response(JSON.stringify({ error: { message: 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.' } }), { status: 503 });
+    return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: '{"ok":true}' }] }, finishReason: 'STOP' }] }), { status: 200 });
+  };
+  const esperas = [];
+  const r = await perguntarComReserva({ provedor: 'gemini', chave: 'x', f }, { sistema: 's', usuario: 'u', schema: {} }, { esperas: [1, 2], dormir: async (ms) => esperas.push(ms) });
+  assert.equal(r.modelo, PROVEDORES.gemini.modelos[1]);
+  assert.deepEqual(r.json, { ok: true });
+  assert.equal(pedidos.length, 4);          // 3 tentativas no lotado + 1 no seguinte
+  assert.deepEqual(esperas, [1, 2]);
+});
+
+test('IA: chave errada não vira nova tentativa; todos lotados avisa sobrecarga', async () => {
+  const { perguntarComReserva } = await import('../js/ia.js');
+  const chaveErrada = async () => new Response(JSON.stringify({ error: { message: 'API key not valid' } }), { status: 400 });
+  await assert.rejects(perguntarComReserva({ provedor: 'gemini', chave: 'x', f: chaveErrada }, { sistema: 's', usuario: 'u', schema: {} }, { esperas: [1], dormir: async () => {} }), (e) => !e.sobrecarga);
+  const lotado = async () => new Response(JSON.stringify({ error: { message: 'overloaded' } }), { status: 503 });
+  await assert.rejects(perguntarComReserva({ provedor: 'gemini', chave: 'x', f: lotado }, { sistema: 's', usuario: 'u', schema: {} }, { esperas: [1], dormir: async () => {} }), (e) => e.sobrecarga === true);
+});

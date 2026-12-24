@@ -3,7 +3,7 @@
 import { UFS, moeda, normalizar } from './util.js';
 import { NATUREZAS, RISCOS, NIVEIS, analisar, custos, CUSTOS_PADRAO, proximosPassos, explicacao } from './analise.js';
 import { SISTEMA_IA, SCHEMA_IA, validarIA, ROTULOS_IA } from './analise-ia.js';
-import { PROVEDORES, perguntarJSON, testarChave } from './ia.js';
+import { PROVEDORES, perguntarComReserva, testarChave } from './ia.js';
 import { indiceMunicipios, acharMunicipio, ufsNoRaio } from './regiao.js';
 import { passa, ORDENS, proximaData, FILTRO_VAZIO } from './filtros.js';
 import { lerPlanilhaCaixa, decodificar, PAGINA_DOWNLOAD } from './caixa.js';
@@ -191,10 +191,21 @@ function cartao(im) {
   </article>`;
 }
 
+// Fonte que não pôde ser lida na última varredura (ex.: o site bloqueou): os imóveis dela são da última leitura boa.
+function fonteParada(im) {
+  const f = (E.indice?.fontes || []).find((x) => x.id === im.fonte);
+  if (!f || !['bloqueado', 'erro'].includes(f.status)) return null;
+  return { nome: f.nome, desde: im.atualizado_em, bloqueado: f.status === 'bloqueado' };
+}
+const textoFonteParada = (p) => `Dados da última leitura${p.desde ? ` (${dataBR(p.desde)})` : ''}: ${p.bloqueado ? 'o site' : 'a leitura de'} ${esc(p.nome)} ${p.bloqueado ? 'está recusando a varredura automática' : 'falhou na última varredura'}. O imóvel pode ter sido vendido ou mudado de preço: confira no site antes de seguir.`;
+
 function desenharLista() {
   const l = E.listaAtual;
   const ativos = E.indice?.total ?? 0;
   $('#contagem').textContent = `${l.length.toLocaleString('pt-BR')} imóveis nos filtros${ativos ? ` (de ${ativos.toLocaleString('pt-BR')} no radar)` : ''}. A cor é a triagem do texto: toque para ver os motivos.`;
+  const paradas = [...new Map(l.map(fonteParada).filter(Boolean).map((p) => [p.nome, p])).values()];
+  $('#avisoFontes').hidden = !paradas.length;
+  $('#avisoFontes').innerHTML = paradas.map((p) => `⚠️ ${esc(p.nome)}: ${p.bloqueado ? 'o site está recusando a varredura' : 'a última leitura falhou'}. Os imóveis dessa fonte são da leitura de ${dataBR(p.desde) || 'antes'}.`).join('<br>');
   $('#lista').innerHTML = l.length ? l.slice(0, E.mostrando).map(cartao).join('') : `<div class="cartao vazio">Nenhum imóvel com estes filtros.${!E.indice?.caixa_ufs?.length && !Object.keys(E.locais).length ? '<br><br>A Caixa (a maior fonte) ainda não entrou: veja a aba 🛰️ Fontes para enviar a planilha.' : ''}</div>`;
   $('#btMais').hidden = l.length <= E.mostrando;
 }
@@ -229,6 +240,7 @@ function desenharFicha(im, aba) {
   if (aba === 'resumo') {
     const datas = Object.entries(im.datas || {}).filter(([, v]) => v).map(([k, v]) => `<li>${esc({ sessao: 'Sessão / leilão', abertura: 'Abertura das propostas', expira: 'Vale até', leilao: 'Leilão', leilao1: '1º leilão', leilao2: '2º leilão' }[k] || k)}: <b>${dataBR(v)}</b></li>`).join('');
     corpo = `
+      ${fonteParada(im) ? `<div class="aviso-fonte">⚠️ ${textoFonteParada(fonteParada(im))}</div>` : ''}
       <div class="semaforo risco-${a.risco}"><b>${r.emoji} ${r.nome}</b><br>${esc(r.dica)}</div>
       <p><span class="selo nat">${esc(NATUREZAS[a.natureza].nome)}</span> ${esc(NATUREZAS[a.natureza].curto)}</p>
       <dl class="dados">
@@ -303,10 +315,11 @@ async function analisarComIA(im) {
     if (im.edital_id) { try { const r = await fetch(`data/editais/${im.edital_id}.txt`); if (r.ok) edital = await r.text(); } catch { /* sem edital */ } }
     const texto = [im.descricao, im.texto, E.funil[im.id]?.texto_extra, edital].filter(Boolean).join('\n\n');
     if (texto.length < 80) throw new Error('Texto curto demais. Cole o texto do edital no campo abaixo e tente de novo.');
-    const r = await perguntarJSON({ provedor: cfg.provedor, chave: cfg.chave, modelo: cfg.modelo }, { sistema: SISTEMA_IA, usuario: `IMÓVEL: ${im.titulo} – ${im.modalidade} – ${moeda(im.preco)}\n\nTEXTO:\n${texto.slice(0, 60000)}`, schema: SCHEMA_IA, maxTokens: 6000 });
+    const r = await perguntarComReserva({ provedor: cfg.provedor, chave: cfg.chave, modelo: cfg.modelo }, { sistema: SISTEMA_IA, usuario: `IMÓVEL: ${im.titulo} – ${im.modalidade} – ${moeda(im.preco)}\n\nTEXTO:\n${texto.slice(0, 60000)}`, schema: SCHEMA_IA, maxTokens: 6000 },
+      { esperas: [3000, 8000], aoTentar: ({ modelo, esperaMs }) => { b.textContent = `${modelo} lotado, tentando de novo em ${esperaMs / 1000}s…`; } });
     const v = validarIA(r.json, texto);
     if (!v) throw new Error('A IA não devolveu uma análise válida.');
-    salvarFunil(im.id, (x) => { x.ia = { ...v, provedor: cfg.provedor, modelo: cfg.modelo || PROVEDORES[cfg.provedor].modeloPadrao, em: new Date().toISOString() }; });
+    salvarFunil(im.id, (x) => { x.ia = { ...v, provedor: cfg.provedor, modelo: r.modelo, em: new Date().toISOString() }; });
     desenharFicha({ ...im, ia: E.funil[im.id].ia }, 'ia');
   } catch (e) { toast('IA: ' + e.message, 7000); b.disabled = false; b.textContent = '🤖 Analisar com IA'; }
 }
