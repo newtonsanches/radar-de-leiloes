@@ -1,5 +1,6 @@
 // Radar de Leilões: app (PWA). Os dados vêm de data/ (gravados pela varredura) e do que você envia (planilha da Caixa).
-// O funil, as notas, as chaves e os ajustes ficam só neste aparelho.
+// O funil, as notas e os ajustes ficam neste aparelho e, com login Google (só no endereço do Firebase), também na conta.
+// Chaves de IA, token do GitHub e avisos ficam SEMPRE só no aparelho.
 import { UFS, moeda, normalizar } from './util.js';
 import { NATUREZAS, RISCOS, NIVEIS, analisar, custos, CUSTOS_PADRAO, proximosPassos, explicacao } from './analise.js';
 import { SISTEMA_IA, SCHEMA_IA, validarIA, ROTULOS_IA } from './analise-ia.js';
@@ -9,6 +10,12 @@ import { passa, ORDENS, proximaData, FILTRO_VAZIO } from './filtros.js';
 import { lerPlanilhaCaixa, decodificar, PAGINA_DOWNLOAD } from './caixa.js';
 import * as GH from './github.js';
 import * as Avisos from './avisos.js';
+import * as Conta from './conta.js';
+import { mesclarFunil, soNoAparelho } from './conta-dados.js';
+
+// No Firebase (radar-de-leiloes.web.app) os dados da varredura continuam vindo do GitHub Pages, que a varredura atualiza.
+const NO_FIREBASE = /\.(web\.app|firebaseapp\.com)$/.test(location.hostname);
+const DADOS = NO_FIREBASE ? 'https://newtonsanches.github.io/radar-de-leiloes/' : '';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -35,7 +42,7 @@ const idb = {
 };
 
 const E = {
-  indice: null, municipios: null, mun: null, novos: new Set(),
+  indice: null, municipios: null, mun: null, novos: new Set(), usuario: null,
   dados: new Map(), // uf -> imoveis (da varredura)
   locais: {},       // uf -> { imoveis, em } (planilha da Caixa enviada neste aparelho)
   filtro: { ...FILTRO_VAZIO, modo: 'brasil', ordem: 'prioridade', so_novos: false, ...ler('filtro', {}) },
@@ -62,7 +69,7 @@ async function carregarUFs(ufs) {
   const kb = faltam.reduce((s, uf) => s + (E.indice?.por_uf?.[uf]?.kb || 0), 0);
   $('#contagem').textContent = `Baixando ${faltam.length} estado(s)${kb ? ` (~${kb > 1024 ? (kb / 1024).toFixed(1) + ' MB' : kb + ' KB'})` : ''}…`;
   await Promise.all(faltam.map(async (uf) => {
-    try { E.dados.set(uf, (await json(`data/imoveis/${uf}.json`)).imoveis || []); } catch { E.dados.set(uf, []); }
+    try { E.dados.set(uf, (await json(`${DADOS}data/imoveis/${uf}.json`)).imoveis || []); } catch { E.dados.set(uf, []); }
   }));
 }
 
@@ -162,6 +169,7 @@ function resumoFiltro() {
 let aplicando = 0;
 async function aplicar() {
   guardar('filtro', E.filtro);
+  sincronizar();
   const vez = ++aplicando;
   $('#resumoFiltros').textContent = resumoFiltro();
   await carregarUFs(ufsNecessarias());
@@ -220,6 +228,48 @@ function salvarFunil(id, mudar) {
   if (im) atual.foto = { id: im.id, titulo: im.titulo, preco: im.preco, cidade: im.cidade, uf: im.uf, url: im.url, fonte: im.fonte, modalidade: im.modalidade, analise: im.analise, natureza: im.natureza, datas: im.datas };
   atual.em = new Date().toISOString();
   E.funil[id] = atual; guardar('funil', E.funil);
+  sincronizar();
+}
+
+// ---------- Conta (login Google) ----------
+const estadoConta = () => ({ funil: E.funil, filtro: E.filtro, custos: E.cfg.custos });
+const sincronizar = (opcoes) => Conta.salvar(estadoConta, opcoes);
+
+function aoMudarConta(u, dados, erro) {
+  const antes = E.usuario;
+  E.usuario = u;
+  if (!u) {
+    if (antes) { E.funil = {}; guardar('funil', E.funil); toast('Você saiu. O funil da conta não fica neste aparelho.'); }
+  } else {
+    if (erro) toast('Conta: não consegui ler seus dados (' + (erro.code || erro.message) + ').', 8000);
+    const nuvem = dados?.funil || {};
+    const n = soNoAparelho(E.funil, nuvem);
+    let juntar = false;
+    if (n && (!antes || antes.uid !== u.uid)) juntar = confirm(`Levar ${n} imóve${n > 1 ? 'is' : 'l'} do funil deste aparelho para a sua conta (${u.email})?`);
+    E.funil = juntar ? mesclarFunil(E.funil, nuvem) : nuvem;
+    if (dados?.filtro) E.filtro = { ...FILTRO_VAZIO, modo: 'brasil', ordem: 'prioridade', ...dados.filtro, so_novos: E.filtro.so_novos };
+    if (dados?.custos) E.cfg.custos = { ...CUSTOS_PADRAO, ...dados.custos };
+    guardar('funil', E.funil); guardar('filtro', E.filtro); guardar('custos', E.cfg.custos);
+    if (juntar || !dados) sincronizar({ agora: true });
+    if (!antes) toast(`Entrou como ${u.email}.`);
+    montarFiltros(); aplicar();
+  }
+  desenharConta();
+  if ($('#aba-funil').classList.contains('ativa')) desenharFunil();
+  if ($('#aba-ajustes').classList.contains('ativa')) desenharAjustes();
+}
+
+function desenharConta() {
+  const b = $('#btConta');
+  if (!b) return;
+  b.hidden = !Conta.disponivel();
+  b.textContent = E.usuario ? '👤' : 'Entrar';
+  b.title = E.usuario ? `Conta: ${E.usuario.email}` : 'Entrar com Google';
+  b.classList.toggle('logado', Boolean(E.usuario));
+}
+
+async function entrarConta() {
+  try { await Conta.entrar(); } catch (e) { toast('Login: ' + (e.code || e.message), 8000); }
 }
 
 async function abrirImovel(id) {
@@ -312,7 +362,7 @@ async function analisarComIA(im) {
   const b = $('#btIA'); b.disabled = true; b.textContent = 'Lendo…';
   try {
     let edital = '';
-    if (im.edital_id) { try { const r = await fetch(`data/editais/${im.edital_id}.txt`); if (r.ok) edital = await r.text(); } catch { /* sem edital */ } }
+    if (im.edital_id) { try { const r = await fetch(`${DADOS}data/editais/${im.edital_id}.txt`); if (r.ok) edital = await r.text(); } catch { /* sem edital */ } }
     const texto = [im.descricao, im.texto, E.funil[im.id]?.texto_extra, edital].filter(Boolean).join('\n\n');
     if (texto.length < 80) throw new Error('Texto curto demais. Cole o texto do edital no campo abaixo e tente de novo.');
     const r = await perguntarComReserva({ provedor: cfg.provedor, chave: cfg.chave, modelo: cfg.modelo }, { sistema: SISTEMA_IA, usuario: `IMÓVEL: ${im.titulo} – ${im.modalidade} – ${moeda(im.preco)}\n\nTEXTO:\n${texto.slice(0, 60000)}`, schema: SCHEMA_IA, maxTokens: 6000 },
@@ -339,7 +389,7 @@ function desenharFunil() {
     }).join('');
   }).join('') + `<div class="linha"><button id="btExportar" class="bt-sec">⬇️ Exportar funil (backup)</button><label class="bt-sec">⬆️ Importar<input id="btImportar" type="file" accept=".json" hidden></label></div>`;
   $('#btExportar').onclick = () => { const b = new Blob([JSON.stringify(E.funil, null, 1)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `radar-leiloes-funil-${new Date().toISOString().slice(0, 10)}.json`; a.click(); };
-  $('#btImportar').onchange = async (e) => { try { const d = JSON.parse(await e.target.files[0].text()); E.funil = { ...E.funil, ...d }; guardar('funil', E.funil); desenharFunil(); toast('Funil importado.'); } catch { toast('Arquivo inválido.'); } };
+  $('#btImportar').onchange = async (e) => { try { const d = JSON.parse(await e.target.files[0].text()); E.funil = { ...E.funil, ...d }; guardar('funil', E.funil); sincronizar(); desenharFunil(); toast('Funil importado.'); } catch { toast('Arquivo inválido.'); } };
 }
 
 // ---------- Fontes ----------
@@ -436,6 +486,14 @@ function desenharAjustes() {
   const ia = E.cfg.ia; const gh = E.cfg.github; const c = E.cfg.custos;
   const P = PROVEDORES[ia.provedor || 'gemini'];
   $('#aba-ajustes').innerHTML = `
+    <div class="cartao"><h3>👤 Conta</h3>
+      ${Conta.disponivel()
+        ? (E.usuario
+          ? `<p>Entrou como <b>${esc(E.usuario.email)}</b>. Seu funil, filtros e custos ficam na sua conta e aparecem iguais em qualquer aparelho em que você entrar.</p><button id="contaBt" class="bt-sec">Sair</button>`
+          : `<p>Entre com sua conta Google para guardar seu funil, filtros e custos e vê-los em qualquer aparelho. Sem entrar, tudo continua funcionando, salvo só neste aparelho.</p><button id="contaBt" class="bt">Entrar com Google</button>`)
+        : '<p class="cinza">Neste endereço o app guarda tudo só neste aparelho.</p>'}
+      <p class="cinza">Chave de IA, token do GitHub e avisos nunca vão para a conta: ficam só neste aparelho.</p></div>
+
     <div class="cartao"><h3>🤖 IA para analisar editais</h3>
       <label>Qual IA<select id="iaProv">${Object.entries(PROVEDORES).map(([k, p]) => `<option value="${k}" ${k === (ia.provedor || 'gemini') ? 'selected' : ''}>${p.nome} – ${p.selo}</option>`).join('')}</select></label>
       <ol>${P.passos.map(([t, u]) => `<li>${esc(t)}${u ? ' ' + link(u, 'abrir') : ''}</li>`).join('')}</ol>
@@ -465,8 +523,9 @@ function desenharAjustes() {
       <label>Comissão do leiloeiro quando o edital não diz (%)<input id="cCom" type="number" step="0.5" value="${c.comissao_pct}"></label>
       <p class="cinza">O ITBI depende da prefeitura e o cartório, da tabela do estado: ajuste para a sua cidade.</p>
       <button id="cSalvar" class="bt">Salvar</button></div>
-    <p class="cinza centro">Radar de Leilões 1.0.2 · dados de fontes oficiais · triagem, não parecer jurídico</p>`;
+    <p class="cinza centro">Radar de Leilões 1.1.0 · dados de fontes oficiais · triagem, não parecer jurídico</p>`;
 
+  if ($('#contaBt')) $('#contaBt').onclick = () => (E.usuario ? Conta.sair() : entrarConta());
   $('#iaProv').onchange = () => { E.cfg.ia = { ...E.cfg.ia, provedor: $('#iaProv').value, modelo: null }; desenharAjustes(); };
   $('#iaSalvar').onclick = async () => {
     E.cfg.ia = { provedor: $('#iaProv').value, chave: $('#iaChave').value.trim(), modelo: $('#iaModelo').value };
@@ -486,7 +545,7 @@ function desenharAjustes() {
     try { await GH.rodarVarredura(E.cfg.github, { avisoTeste: true }); toast('Pedido enviado. O aviso de teste deve chegar em 1 a 3 minutos.', 8000); }
     catch (e) { toast('Não consegui pedir o teste: ' + e.message, 8000); }
   };
-  $('#cSalvar').onclick = () => { E.cfg.custos = { itbi_pct: Number($('#cItbi').value), cartorio_pct: Number($('#cCart').value), comissao_pct: Number($('#cCom').value) }; guardar('custos', E.cfg.custos); toast('Salvo.'); };
+  $('#cSalvar').onclick = () => { E.cfg.custos = { itbi_pct: Number($('#cItbi').value), cartorio_pct: Number($('#cCart').value), comissao_pct: Number($('#cCom').value) }; guardar('custos', E.cfg.custos); sincronizar(); toast('Salvo.'); };
 }
 
 async function ligarAvisos() {
@@ -534,27 +593,29 @@ async function iniciar() {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   $$('.abas button').forEach((b) => { b.onclick = () => trocarAba(b.dataset.aba); });
   $('#btVarrer').onclick = varrerAgora;
+  $('#btConta').onclick = () => (E.usuario ? (location.hash = 'ajustes-conta', rotear()) : entrarConta());
   $('#btMais').onclick = () => { E.mostrando += 40; desenharLista(); };
   document.addEventListener('click', (e) => { const c = e.target.closest('article.imovel[data-id]'); if (c) abrirImovel(c.dataset.id); });
   $('#detalhe').addEventListener('close', () => { history.replaceState(null, '', location.pathname); if ($('#aba-funil').classList.contains('ativa')) desenharFunil(); desenharLista(); });
 
   try {
-    [E.indice, E.municipios] = await Promise.all([json('data/indice.json').catch(() => ({})), json('data/municipios.json')]);
+    [E.indice, E.municipios] = await Promise.all([json(`${DADOS}data/indice.json`).catch(() => ({})), json('data/municipios.json')]);
     E.mun = indiceMunicipios(E.municipios);
-    E.novos = new Set((await json('data/novos.json').catch(() => ({ ids: [] }))).ids);
+    E.novos = new Set((await json(`${DADOS}data/novos.json`).catch(() => ({ ids: [] }))).ids);
     E.locais = await idb.todos().catch(() => ({}));
   } catch (e) { $('#contagem').textContent = 'Não consegui carregar os dados: ' + e.message; return; }
   const at = E.indice.atualizado_em;
   $('#atualizado').textContent = at ? `varredura de ${dataBR(at.slice(0, 10))}` : 'sem varredura ainda';
   montarFiltros();
   await aplicar();
+  Conta.iniciarConta({ aoMudar: aoMudarConta }).then(desenharConta).catch((e) => console.warn('Conta indisponível', e));
   rotear();
   window.addEventListener('hashchange', rotear);
 }
 
 // Links diretos: #imovel=ID, #novos, #ajustes, #ajustes-github, #ajustes-avisos, #ajustes-ia.
 // São relativos ao endereço, então valem em qualquer domínio onde o app estiver publicado.
-const ALVOS_AJUSTES = { 'ajustes-github': '#ghToken', 'ajustes-avisos': '#avLigar', 'ajustes-ia': '#iaChave' };
+const ALVOS_AJUSTES = { 'ajustes-conta': '#contaBt', 'ajustes-github': '#ghToken', 'ajustes-avisos': '#avLigar', 'ajustes-ia': '#iaChave' };
 function rotear() {
   const h = decodeURIComponent(location.hash.slice(1));
   if (h.startsWith('imovel=')) abrirImovel(h.slice(7));

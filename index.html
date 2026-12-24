@@ -6,6 +6,10 @@
   <title>Radar de Leilões</title>
   <meta name="description" content="Imóveis em leilão e venda direta de fontes oficiais, com triagem de riscos do edital.">
   <meta name="theme-color" content="#0f1720">
+  <script>
+    // Endereço oficial agora é o do Firebase (com login Google). O GitHub Pages continua só servindo os dados da varredura.
+    if (location.hostname === 'newtonsanches.github.io') location.replace('https://radar-de-leiloes.web.app/' + location.hash);
+  </script>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icones/icone.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icones/icone.svg">
@@ -14,7 +18,7 @@
 <body>
   <header class="topo">
     <div class="marca"><img src="icones/icone.svg" alt="" width="32" height="32"><div><h1>Radar de Leilões</h1><small id="atualizado">carregando…</small></div></div>
-    <button id="btVarrer" class="bt-icone" title="Varrer agora" aria-label="Varrer agora">🔄</button>
+    <div class="linha-topo"><button id="btConta" class="bt-conta" hidden>Entrar</button><button id="btVarrer" class="bt-icone" title="Varrer agora" aria-label="Varrer agora">🔄</button></div>
   </header>
 
   <nav class="abas" role="tablist">

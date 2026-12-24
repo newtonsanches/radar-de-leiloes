@@ -12,3 +12,6 @@
 | 20/12/2026 | Apagar polo passivo, CPF e CNPJ dos editais judiciais | Os editais trazem dados pessoais das partes, que não são necessários para avaliar o imóvel |
 | 20/12/2026 | Começa na pasta `radar-de-leiloes` do rascunhos; repositório próprio só com o ok | Fluxo combinado para apps novos |
 | 20/12/2026 | Mudou para o repositório próprio `radar-de-leiloes` (público, GitHub Pages) | O usuário criou o repositório e deu acesso |
+| 24/12/2026 | Login Google opcional no projeto Firebase "Radares" (ID radares ou o que o Google der), endereço radar-de-leiloes.web.app (reserva radar-leiloes.web.app), plano grátis | Pedido do Newton: cada pessoa com o próprio funil (app aberto a qualquer pessoa); projeto separado do Cofre e do Painel PJ, que também vai receber o Radar de Shows |
+| 24/12/2026 | Os dados da varredura continuam no GitHub Pages; o app no Firebase lê de lá | Sem publicar a cada varredura e sem gastar a cota de transferência do plano grátis |
+| 24/12/2026 | SDK do Firebase empacotado no próprio app (js/vendor/firebase.js) | Nenhum script de terceiros carregado no site |

@@ -1,0 +1,10 @@
+{
+  "projeto": "radaresss",
+  "numero": "879928344036",
+  "sites": [
+    "radar-de-leiloes",
+    "radar-leiloes"
+  ],
+  "conta_publicacao": "radar-leiloes-deploy",
+  "_leia": "\"projeto\" e \"numero\" são os que o infra/configurar-firebase.sh mostra no fim (o ID pode não ser exatamente radares se o Google já tiver esse ID). Enquanto numero for null, o publicar.yml não publica nada."
+}

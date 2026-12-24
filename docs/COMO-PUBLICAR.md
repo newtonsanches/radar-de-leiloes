@@ -16,7 +16,7 @@ O app mora no repositório público `radar-de-leiloes`. Os passos 1 e 2 já fora
 1. Abra https://github.com/newtonsanches/radar-de-leiloes/settings/pages
 2. Em **Source**, escolha **Deploy from a branch**.
 3. Branch: **main**, pasta **/ (root)**. Toque em **Save**.
-4. Em 1 a 2 minutos o app fica em https://newtonsanches.github.io/radar-de-leiloes/
+4. O GitHub Pages (https://newtonsanches.github.io/radar-de-leiloes/) serve os dados da varredura e leva quem abre o app para o endereço oficial, https://radar-de-leiloes.web.app/
 5. No celular, abra o link e use **Adicionar à tela inicial** para instalar.
 
 ## 4. Chave nova do Gemini, para a IA ler os editais (opcional, recomendado)
@@ -59,3 +59,11 @@ Com tudo funcionando, e com o seu ok, eu acrescento o app em `apps.json` do repo
 - A aba **🛰️ Fontes** mostra o resultado de cada fonte na última varredura.
 - Histórico das varreduras: https://github.com/newtonsanches/radar-de-leiloes/actions
 - Se o passo "Gravar os dados" falhar com erro 403: abra https://github.com/newtonsanches/radar-de-leiloes/settings/actions, marque **Read and write permissions** em *Workflow permissions* e salve.
+
+## Login com Google (Firebase, projeto "Radares")
+Sem cartão: tudo no plano grátis (Spark). Se algum passo pedir faturamento, pare e avise o Claude.
+1. Criar o projeto: https://console.firebase.google.com/ → **Criar um projeto** → nome **Radares** → confira o ID embaixo do nome (o ideal é `radares`; se o Google mostrar outro, como `radares-1a2b3`, tudo bem, anote) → Google Analytics **desligado** → **Criar projeto**.
+2. Ligar o login: no projeto, menu **Criação → Authentication** (ou https://console.firebase.google.com/project/radares/authentication/providers se o ID for `radares`) → **Vamos começar** → **Google** → **Ativar** → escolha seu e-mail em *E-mail de suporte* → **Salvar**.
+3. Configurar o resto: abra https://shell.cloud.google.com/?show=terminal, cole a linha abaixo e aperte Enter (se o Google pedir, toque em **Autorizar**). O script acha o projeto pelo nome "Radares":
+   `curl -fsSL https://raw.githubusercontent.com/newtonsanches/radar-de-leiloes/main/infra/configurar-firebase.sh | bash`
+4. No fim aparece `PROJETO=... NUMERO=... SITE=...`: mande essa linha ao Claude. Ele grava em `infra/projeto.json`, e o `publicar.yml` passa a publicar.

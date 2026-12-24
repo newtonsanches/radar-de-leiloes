@@ -1,0 +1,96 @@
+# Publica o app no Firebase (projeto "Radares"): main → site oficial; ramos claude/** → prévia de 7 dias.
+# Os dados da varredura NÃO vão para o Firebase: o app lê do GitHub Pages, que a varredura atualiza.
+# Só publica depois que infra/configurar-firebase.sh rodou e o número do projeto entrou em infra/projeto.json.
+name: Publicar no Firebase
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, 'claude/**']
+    paths-ignore: ['data/**', 'infra/previa.txt']
+
+permissions:
+  contents: write   # só para gravar infra/previa.txt no ramo da prévia
+  id-token: write
+
+concurrency: { group: 'publicar-${{ github.ref }}', cancel-in-progress: true }
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: npm ci --no-audit --no-fund || npm install --no-audit --no-fund
+      - run: npm test
+      - uses: actions/setup-java@v4
+        with: { distribution: 'temurin', java-version: '21' }
+      - name: Testar as regras do banco no emulador
+        run: |
+          cd testes-regras && npm install --no-audit --no-fund && cd ..
+          echo '{"emulators":{"firestore":{"host":"127.0.0.1","port":8085}}}' > firebase.emulador.json
+          npx -y firebase-tools@13 emulators:exec --config firebase.emulador.json --only firestore --project demo-radar "cd testes-regras && npm test"
+
+      - name: Ler o projeto
+        id: p
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          p = json.load(open('infra/projeto.json'))
+          print('projeto=' + p['projeto']); print('numero=' + str(p['numero'] or '')); print('conta=' + p['conta_publicacao'])
+          print('sites=' + ' '.join(p['sites']))
+          PY
+      - name: Ainda não configurado?
+        if: steps.p.outputs.numero == ''
+        run: echo "::notice::Firebase ainda não configurado (infra/projeto.json sem número). Nada foi publicado."
+
+      - if: steps.p.outputs.numero != ''
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/${{ steps.p.outputs.numero }}/locations/global/workloadIdentityPools/github/providers/radar-de-leiloes
+          service_account: ${{ steps.p.outputs.conta }}@${{ steps.p.outputs.projeto }}.iam.gserviceaccount.com
+      - if: steps.p.outputs.numero != ''
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Montar a pasta do site e escolher o site
+        if: steps.p.outputs.numero != ''
+        id: site
+        env: { PROJETO: '${{ steps.p.outputs.projeto }}', SITES: '${{ steps.p.outputs.sites }}' }
+        run: |
+          rm -rf publico && mkdir -p publico/data
+          cp -r index.html estilo.css manifest.webmanifest sw.js icones js publico/
+          cp data/municipios.json publico/data/
+          TOKEN=$(gcloud auth print-access-token)
+          LISTA=$(curl -fsS -H "Authorization: Bearer $TOKEN" -H "x-goog-user-project: $PROJETO" "https://firebasehosting.googleapis.com/v1beta1/projects/$PROJETO/sites")
+          for S in $SITES; do if echo "$LISTA" | grep -q "/sites/$S\""; then SITE=$S; break; fi; done
+          [ -n "${SITE:-}" ] || { echo "::error::Nenhum site ($SITES) no projeto. Rode infra/configurar-firebase.sh."; exit 1; }
+          echo "site=$SITE" >> "$GITHUB_OUTPUT"
+          printf '{"projects":{"default":"%s"},"targets":{"%s":{"hosting":{"radar":["%s"]}}}}\n' "$PROJETO" "$PROJETO" "$SITE" > .firebaserc
+          echo "Site: $SITE.web.app"
+
+      - name: Publicar site oficial e regras do banco (main)
+        if: steps.p.outputs.numero != '' && github.ref == 'refs/heads/main'
+        run: npx -y firebase-tools@13 deploy --only hosting:radar,firestore:rules --project "${{ steps.p.outputs.projeto }}" --non-interactive
+
+      - name: Publicar prévia (ramo) e liberar o endereço da prévia no login
+        if: steps.p.outputs.numero != '' && github.ref != 'refs/heads/main'
+        env: { PROJETO: '${{ steps.p.outputs.projeto }}' }
+        run: |
+          npx -y firebase-tools@13 deploy --only firestore:rules --project "$PROJETO" --non-interactive
+          npx -y firebase-tools@13 hosting:channel:deploy previa --only radar --expires 7d --project "$PROJETO" --json > previa.json
+          URL=$(python3 -c "import json;d=json.load(open('previa.json'));r=d.get('result',{});print(next(iter(r.values()))['url'])")
+          DOM=${URL#https://}
+          TOKEN=$(gcloud auth print-access-token)
+          CFG="https://identitytoolkit.googleapis.com/admin/v2/projects/$PROJETO/config"
+          NOVO=$(curl -fsS -H "Authorization: Bearer $TOKEN" -H "x-goog-user-project: $PROJETO" "$CFG" | python3 -c "import json,sys;d=json.load(sys.stdin).get('authorizedDomains',[]);print(json.dumps({'authorizedDomains':d+([] if '$DOM' in d else ['$DOM'])}))")
+          curl -fsS -X PATCH -H "Authorization: Bearer $TOKEN" -H "x-goog-user-project: $PROJETO" -H 'content-type: application/json' "$CFG?updateMask=authorizedDomains" -d "$NOVO" >/dev/null
+          echo "::notice::Prévia publicada em $URL"
+          echo "$URL" > previa-url.txt
+      - name: Gravar o endereço da prévia no ramo (infra/previa.txt)
+        if: steps.p.outputs.numero != '' && github.ref != 'refs/heads/main'
+        run: |
+          cp previa-url.txt infra/previa.txt
+          git config user.name "radar-de-leiloes[bot]"; git config user.email "radar-de-leiloes@users.noreply.github.com"
+          git add infra/previa.txt
+          git diff --cached --quiet || { git commit -m "Prévia: $(cat infra/previa.txt)"; git push; }
