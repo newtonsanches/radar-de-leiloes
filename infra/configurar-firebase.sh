@@ -14,7 +14,6 @@ PROJETO="${1:-}"
 REPO=newtonsanches/radar-de-leiloes
 SITES=(radar-de-leiloes radar-leiloes)
 CONTA=radar-leiloes-deploy
-DEPLOY=$CONTA@$PROJETO.iam.gserviceaccount.com
 REGIAO=southamerica-east1
 
 pare() { echo; echo "⛔ PAREI: $*"; echo "Nada foi cobrado. Mande uma foto desta tela para o Claude."; exit 1; }
@@ -33,6 +32,7 @@ if [ -z "$PROJETO" ]; then
   PROJETO=$ACHADOS
 fi
 echo "Projeto: $PROJETO"
+DEPLOY=$CONTA@$PROJETO.iam.gserviceaccount.com   # só depois de saber o ID do projeto
 gcloud config set project "$PROJETO" --quiet >/dev/null 2>&1 || pare "não achei o projeto $PROJETO"
 NUM=$(gcloud projects describe "$PROJETO" --format='value(projectNumber)') || pare "não consegui ler o projeto $PROJETO"
 TOKEN=$(gcloud auth print-access-token)
