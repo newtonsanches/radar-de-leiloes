@@ -1,0 +1,72 @@
+#!/bin/bash
+# Radar de Leilões — cria UM servidor grátis (Always Free) na Oracle, região São Paulo, e faz o TESTE de um pedido só:
+#   1 pedido à Caixa (planilha oficial de SP) e 1 pedido ao BB (catálogo, página 1). Nada é automatizado aqui.
+# Rodar no Cloud Shell da Oracle (ícone ">_" no topo do console). Pode rodar de novo: reaproveita o que já existe.
+set -uo pipefail
+NOME=radar-leiloes
+UA='RadarDeLeiloes/1.0 (app pessoal; +https://github.com/newtonsanches/radar-de-leiloes)'
+pare() { echo; echo "⛔ PAREI: $*"; echo "Nada foi cobrado. Mande uma foto desta tela para o Claude."; exit 1; }
+
+T="${OCI_TENANCY:-}"
+[ -n "$T" ] || pare "não achei a conta (OCI_TENANCY). Abra o Cloud Shell pelo ícone >_ do console da Oracle."
+REG="${OCI_REGION:-}"; echo "Região: $REG"
+case "$REG" in *sao*|*gru*|sa-saopaulo-1) ;; *) pare "a região do Cloud Shell é \"$REG\", não São Paulo (sa-saopaulo-1). Troque a região no topo do console e abra o Cloud Shell de novo.";; esac
+
+echo "1/6 Rede..."
+VCN=$(oci network vcn list -c "$T" --display-name $NOME --query 'data[0].id' --raw-output 2>/dev/null)
+if [ -z "$VCN" ] || [ "$VCN" = "null" ]; then
+  VCN=$(oci network vcn create -c "$T" --cidr-blocks '["10.0.0.0/16"]' --display-name $NOME --wait-for-state AVAILABLE --query 'data.id' --raw-output) || pare "não consegui criar a rede"
+fi
+IGW=$(oci network internet-gateway list -c "$T" --vcn-id "$VCN" --query 'data[0].id' --raw-output 2>/dev/null)
+if [ -z "$IGW" ] || [ "$IGW" = "null" ]; then
+  IGW=$(oci network internet-gateway create -c "$T" --vcn-id "$VCN" --is-enabled true --display-name $NOME --wait-for-state AVAILABLE --query 'data.id' --raw-output) || pare "não consegui criar a saída para a internet"
+fi
+RT=$(oci network vcn get --vcn-id "$VCN" --query 'data."default-route-table-id"' --raw-output)
+oci network route-table update --rt-id "$RT" --force --route-rules "[{\"destination\":\"0.0.0.0/0\",\"destinationType\":\"CIDR_BLOCK\",\"networkEntityId\":\"$IGW\"}]" >/dev/null || pare "não consegui ligar a rota da internet"
+SUB=$(oci network subnet list -c "$T" --vcn-id "$VCN" --query 'data[0].id' --raw-output 2>/dev/null)
+if [ -z "$SUB" ] || [ "$SUB" = "null" ]; then
+  SUB=$(oci network subnet create -c "$T" --vcn-id "$VCN" --cidr-block 10.0.0.0/24 --display-name $NOME --wait-for-state AVAILABLE --query 'data.id' --raw-output) || pare "não consegui criar a sub-rede"
+fi
+
+echo "2/6 Chave de acesso (fica só no seu Cloud Shell)..."
+[ -f ~/.ssh/$NOME ] || ssh-keygen -q -t ed25519 -N '' -f ~/.ssh/$NOME
+
+echo "3/6 Servidor grátis..."
+INST=$(oci compute instance list -c "$T" --display-name $NOME --lifecycle-state RUNNING --query 'data[0].id' --raw-output 2>/dev/null)
+if [ -z "$INST" ] || [ "$INST" = "null" ]; then
+  AD=$(oci iam availability-domain list -c "$T" --query 'data[0].name' --raw-output)
+  tentar() { # $1 forma, $2 config da forma (ou vazio)
+    IMG=$(oci compute image list -c "$T" --operating-system "Canonical Ubuntu" --operating-system-version "24.04" --shape "$1" --sort-by TIMECREATED --query 'data[0].id' --raw-output)
+    [ -n "$IMG" ] && [ "$IMG" != "null" ] || return 1
+    oci compute instance launch -c "$T" --availability-domain "$AD" --shape "$1" ${2:+--shape-config "$2"} \
+      --image-id "$IMG" --subnet-id "$SUB" --assign-public-ip true --display-name $NOME \
+      --ssh-authorized-keys-file ~/.ssh/$NOME.pub --wait-for-state RUNNING --query 'data.id' --raw-output
+  }
+  # Ambas as formas estão na lista Always Free da Oracle. A1 (ARM) pequena: 1 OCPU e 6 GB (o grátis vai até 4 OCPU e 24 GB).
+  INST=$(tentar VM.Standard.A1.Flex '{"ocpus":1,"memoryInGBs":6}') || INST=""
+  if [ -z "$INST" ]; then
+    echo "   (A1 sem vaga em São Paulo agora; tentando a forma grátis E2.1.Micro)"
+    INST=$(tentar VM.Standard.E2.1.Micro "") || pare "a Oracle não tem vaga grátis em São Paulo agora (\"Out of host capacity\"). É comum: tente de novo mais tarde, colando a mesma linha."
+  fi
+fi
+IP=$(oci compute instance list-vnics --instance-id "$INST" --query 'data[0]."public-ip"' --raw-output)
+echo "   Servidor: $IP"
+
+echo "4/6 Esperando o servidor ligar..."
+for i in $(seq 1 30); do ssh -q -o StrictHostKeyChecking=accept-new -o ConnectTimeout=5 -i ~/.ssh/$NOME ubuntu@"$IP" true && break; sleep 10; done
+
+echo "5/6 TESTE da Caixa (1 pedido: planilha oficial de SP)..."
+echo "6/6 TESTE do BB (1 pedido: catálogo, página 1)..."
+ssh -q -i ~/.ssh/$NOME ubuntu@"$IP" "UA='$UA' bash -s" <<'TESTE'
+olhar() { # $1 nome, $2 arquivo, $3 código HTTP
+  if [ "$3" = "200" ] && ! grep -qiE 'captcha|radware|perfdrive|validate\.perfdrive|access denied' "$2"; then echo "   ✅ $1 ACEITOU (HTTP 200, $(wc -c <"$2") bytes)"; else echo "   ❌ $1 BARROU (HTTP $3)"; fi
+  echo "   começo da resposta: $(head -c 200 "$2" | tr -d '\r' | tr '\n' ' ')"
+}
+c=$(curl -sS -m 90 -A "$UA" -o /tmp/caixa.csv -w '%{http_code}' https://venda-imoveis.caixa.gov.br/listaweb/Lista_imoveis_SP.csv)
+olhar Caixa /tmp/caixa.csv "$c"
+sleep 5
+b=$(curl -sS -m 60 -A "$UA" -o /tmp/bb.json -w '%{http_code}' -X POST -H 'content-type: application/x-www-form-urlencoded; charset=UTF-8' -H 'x-requested-with: XMLHttpRequest' --data 'pagina=1' https://www.seuimovelbb.com.br/catalogo)
+olhar BB /tmp/bb.json "$b"
+TESTE
+echo
+echo "✅ TESTE FEITO. Mande ao Claude uma foto das linhas com ✅/❌ acima. Nenhum outro pedido foi feito."
