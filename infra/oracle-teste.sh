@@ -3,6 +3,9 @@
 #   1 pedido à Caixa (planilha oficial de SP) e 1 pedido ao BB (catálogo, página 1). Nada é automatizado aqui.
 # Rodar no Cloud Shell da Oracle (ícone ">_" no topo do console). Pode rodar de novo: reaproveita o que já existe.
 set -uo pipefail
+# Todo o script fica dentro de uma função e só roda depois de lido inteiro: com "curl | bash", um comando que lesse
+# a entrada padrão engoliria o resto do script e ele terminaria calado. A entrada dos comandos é /dev/null.
+principal() {
 NOME=radar-leiloes
 CHAVE=~/.ssh/radar-leiloes-rsa   # RSA: o Cloud Shell da Oracle roda em modo FIPS e não aceita ED25519
 ERRO=/tmp/radar-oci-erro.txt
@@ -38,6 +41,7 @@ echo "3/6 Servidor grátis..."
 # Reaproveita um servidor já pedido antes (mesmo se a conexão caiu no meio): não cria outro.
 EXIST=$(oci compute instance list -c "$T" --display-name $NOME --query "data[?\"lifecycle-state\"!='TERMINATED' && \"lifecycle-state\"!='TERMINATING'] | [0].[id,\"lifecycle-state\"]" --output text 2>/dev/null)
 INST=$(echo "$EXIST" | awk '{print $1}' | grep '^ocid1\.instance' || true)
+[ -n "$INST" ] || echo "   Nenhum servidor pedido antes; pedindo um novo."
 if [ -n "$INST" ]; then
   EST=$(echo "$EXIST" | awk '{print $2}'); echo "   Já existe um servidor (estado: $EST). Usando esse."
   [ "$EST" = STOPPED ] && oci compute instance action --instance-id "$INST" --action START >/dev/null
@@ -91,3 +95,5 @@ olhar BB /tmp/bb.json "$b"
 TESTE
 echo
 echo "✅ TESTE FEITO. Mande ao Claude uma foto das linhas com ✅/❌ acima. Nenhum outro pedido foi feito."
+}
+principal "$@" </dev/null
