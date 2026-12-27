@@ -12,6 +12,7 @@ import * as GH from './github.js';
 import * as Avisos from './avisos.js';
 import * as Conta from './conta.js';
 import { mesclarFunil, soNoAparelho } from './conta-dados.js';
+import { buscarJSON, acompanhar, htmlBusca } from './comum/busca.js';
 
 // No Firebase (radar-de-leiloes.web.app) os dados da varredura continuam vindo do GitHub Pages, que a varredura atualiza.
 const NO_FIREBASE = /\.(web\.app|firebaseapp\.com)$/.test(location.hostname);
@@ -43,6 +44,7 @@ const idb = {
 
 const E = {
   indice: null, municipios: null, mun: null, novos: new Set(), usuario: null,
+  falhas: new Set(), erroIndice: null, // o que não deu para baixar
   dados: new Map(), // uf -> imoveis (da varredura)
   locais: {},       // uf -> { imoveis, em } (planilha da Caixa enviada neste aparelho)
   filtro: { ...FILTRO_VAZIO, modo: 'brasil', ordem: 'prioridade', so_novos: false, ...ler('filtro', {}) },
@@ -54,8 +56,6 @@ const E = {
 function toast(msg, ms = 4000) { const t = $('#aviso'); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, ms); }
 
 // ---------- Dados ----------
-async function json(url) { const r = await fetch(url, { cache: 'no-cache' }); if (!r.ok) throw new Error(`${url}: ${r.status}`); return r.json(); }
-
 function ufsNecessarias() {
   const f = E.filtro;
   if (f.modo === 'ufs' && f.ufs.length) return f.ufs;
@@ -63,14 +63,63 @@ function ufsNecessarias() {
   return [...UFS, 'XX'];
 }
 
+// Estado que falha ao baixar NÃO conta como estado sem imóveis: fica em E.falhas, a tela avisa e dá para tentar de novo.
+const baixando = new Map(); // uf -> download em andamento (dois filtros seguidos não baixam o mesmo arquivo duas vezes)
+const buscas = new Set();
+const BOTAO_BUSCA = '<button type="button" class="bt-sec" id="btTentar">Tentar de novo</button>';
+
+function mostrarBusca(html) { $('#busca').hidden = !html; $('#busca').innerHTML = html; }
+
+function baixarUF(uf, sinal) {
+  const p = buscarJSON(`${DADOS}data/imoveis/${uf}.json`, { tempo: 90000, sinal })
+    .then((d) => { E.dados.set(uf, d.imoveis || []); E.falhas.delete(uf); }, (e) => { if (!e.cancelada) E.falhas.add(uf); })
+    .finally(() => { if (baixando.get(uf) === p) baixando.delete(uf); });
+  baixando.set(uf, p);
+  return p;
+}
+
 async function carregarUFs(ufs) {
   const faltam = ufs.filter((uf) => !E.dados.has(uf) && E.indice?.por_uf?.[uf]);
   if (!faltam.length) return;
   const kb = faltam.reduce((s, uf) => s + (E.indice?.por_uf?.[uf]?.kb || 0), 0);
-  $('#contagem').textContent = `Baixando ${faltam.length} estado(s)${kb ? ` (~${kb > 1024 ? (kb / 1024).toFixed(1) + ' MB' : kb + ' KB'})` : ''}…`;
-  await Promise.all(faltam.map(async (uf) => {
-    try { E.dados.set(uf, (await json(`${DADOS}data/imoveis/${uf}.json`)).imoveis || []); } catch { E.dados.set(uf, []); }
-  }));
+  const tamanho = kb ? ` (~${kb > 1024 ? (kb / 1024).toFixed(1) + ' MB' : kb + ' KB'})` : '';
+  $('#contagem').textContent = '';
+  const busca = acompanhar({ texto: `Baixando imóveis de ${faltam.length === 1 ? faltam[0] : faltam.length + ' estados'}${tamanho}`, total: faltam.length, desenhar: (b) => mostrarBusca(htmlBusca(b, BOTAO_BUSCA)) });
+  buscas.add(busca);
+  await Promise.all(faltam.map((uf) => (baixando.get(uf) || baixarUF(uf, busca.sinal)).then(() => busca.avancar())));
+  busca.fim(); buscas.delete(busca);
+  if (!buscas.size) mostrarBusca('');
+}
+
+async function carregarIndice() {
+  const busca = acompanhar({ texto: 'Buscando a última varredura', desenhar: (b) => mostrarBusca(htmlBusca(b, BOTAO_BUSCA)) });
+  buscas.add(busca);
+  try {
+    const [indice, novos] = await Promise.all(['indice', 'novos'].map((n) => buscarJSON(`${DADOS}data/${n}.json`, { sinal: busca.sinal })));
+    E.indice = indice; E.novos = new Set(novos.ids); E.erroIndice = null;
+  } catch (e) {
+    if (e.cancelada) return false;
+    E.erroIndice = e.message;
+  } finally { busca.fim(); buscas.delete(busca); }
+  mostrarBusca('');
+  const at = E.indice?.atualizado_em;
+  $('#atualizado').textContent = at ? `varredura de ${dataBR(at.slice(0, 10))}` : 'não consegui buscar a varredura';
+  return true;
+}
+
+async function tentarDeNovo() {
+  for (const b of buscas) b.cancelar();
+  buscas.clear(); baixando.clear();
+  if (!E.indice?.por_uf && !(await carregarIndice())) return;
+  if (E.erroIndice && E.indice?.por_uf) await carregarIndice();
+  await aplicar();
+}
+
+// O que faltou baixar para os filtros atuais (null = nada faltou).
+function faltouBaixar() {
+  if (E.erroIndice) return `Não consegui buscar a última varredura: ${E.erroIndice}.`;
+  const ufs = ufsNecessarias().filter((uf) => E.falhas.has(uf));
+  return ufs.length ? `Não consegui baixar: ${ufs.join(', ')}. A lista abaixo está sem os imóveis ${ufs.length === 1 ? 'desse estado' : 'desses estados'}.` : null;
 }
 
 function todosImoveis() {
@@ -209,12 +258,14 @@ const textoFonteParada = (p) => `Dados da última leitura${p.desde ? ` (${dataBR
 
 function desenharLista() {
   const l = E.listaAtual;
+  const faltou = faltouBaixar();
+  if (!buscas.size) mostrarBusca(faltou ? `<p>⚠️ ${esc(faltou)}</p>${BOTAO_BUSCA}` : '');
   const ativos = E.indice?.total ?? 0;
-  $('#contagem').textContent = `${l.length.toLocaleString('pt-BR')} imóveis nos filtros${ativos ? ` (de ${ativos.toLocaleString('pt-BR')} no radar)` : ''}. A cor é a triagem do texto: toque para ver os motivos.`;
+  $('#contagem').textContent = faltou && !l.length ? '' : `${l.length.toLocaleString('pt-BR')} imóveis nos filtros${ativos ? ` (de ${ativos.toLocaleString('pt-BR')} no radar)` : ''}. A cor é a triagem do texto: toque para ver os motivos.`;
   const paradas = [...new Map(l.map(fonteParada).filter(Boolean).map((p) => [p.nome, p])).values()];
   $('#avisoFontes').hidden = !paradas.length;
   $('#avisoFontes').innerHTML = paradas.map((p) => `⚠️ ${esc(p.nome)}: ${p.bloqueado ? 'o site está recusando a varredura' : 'a última leitura falhou'}. Os imóveis dessa fonte são da leitura de ${dataBR(p.desde) || 'antes'}.`).join('<br>');
-  $('#lista').innerHTML = l.length ? l.slice(0, E.mostrando).map(cartao).join('') : `<div class="cartao vazio">Nenhum imóvel com estes filtros.${!E.indice?.caixa_ufs?.length && !Object.keys(E.locais).length ? '<br><br>A Caixa (a maior fonte) ainda não entrou: veja a aba 🛰️ Fontes para enviar a planilha.' : ''}</div>`;
+  $('#lista').innerHTML = l.length ? l.slice(0, E.mostrando).map(cartao).join('') : faltou ? '' : `<div class="cartao vazio">Nenhum imóvel com estes filtros.${!E.indice?.caixa_ufs?.length && !Object.keys(E.locais).length ? '<br><br>A Caixa (a maior fonte) ainda não entrou: veja a aba 🛰️ Fontes para enviar a planilha.' : ''}</div>`;
   $('#btMais').hidden = l.length <= E.mostrando;
 }
 
@@ -275,7 +326,7 @@ async function entrarConta() {
 async function abrirImovel(id) {
   let im = acharImovel(id);
   if (!im) { await carregarUFs([...UFS, 'XX']); im = acharImovel(id); } // link de aviso pode ser de outro estado
-  if (!im) { toast('Imóvel não encontrado nos dados carregados.'); return; }
+  if (!im) { toast(E.falhas.size || E.erroIndice ? 'Não consegui baixar todos os dados para achar este imóvel. Toque em "Tentar de novo" na lista.' : 'Imóvel não encontrado nos dados carregados.', 7000); return; }
   history.replaceState(null, '', `#imovel=${encodeURIComponent(id)}`);
   desenharFicha(im, 'resumo');
   $('#detalhe').showModal();
@@ -594,18 +645,17 @@ async function iniciar() {
   $$('.abas button').forEach((b) => { b.onclick = () => trocarAba(b.dataset.aba); });
   $('#btVarrer').onclick = varrerAgora;
   $('#btConta').onclick = () => (E.usuario ? (location.hash = 'ajustes-conta', rotear()) : entrarConta());
+  $('#busca').onclick = (e) => { if (e.target.id === 'btTentar') tentarDeNovo(); };
   $('#btMais').onclick = () => { E.mostrando += 40; desenharLista(); };
   document.addEventListener('click', (e) => { const c = e.target.closest('article.imovel[data-id]'); if (c) abrirImovel(c.dataset.id); });
   $('#detalhe').addEventListener('close', () => { history.replaceState(null, '', location.pathname); if ($('#aba-funil').classList.contains('ativa')) desenharFunil(); desenharLista(); });
 
   try {
-    [E.indice, E.municipios] = await Promise.all([json(`${DADOS}data/indice.json`).catch(() => ({})), json('data/municipios.json')]);
+    E.municipios = await buscarJSON('data/municipios.json');
     E.mun = indiceMunicipios(E.municipios);
-    E.novos = new Set((await json(`${DADOS}data/novos.json`).catch(() => ({ ids: [] }))).ids);
     E.locais = await idb.todos().catch(() => ({}));
-  } catch (e) { $('#contagem').textContent = 'Não consegui carregar os dados: ' + e.message; return; }
-  const at = E.indice.atualizado_em;
-  $('#atualizado').textContent = at ? `varredura de ${dataBR(at.slice(0, 10))}` : 'sem varredura ainda';
+  } catch (e) { $('#contagem').textContent = `Não consegui carregar a lista de cidades: ${e.message}. Abra o app de novo.`; return; }
+  await carregarIndice();
   montarFiltros();
   await aplicar();
   Conta.iniciarConta({ aoMudar: aoMudarConta }).then(desenharConta).catch((e) => console.warn('Conta indisponível', e));
