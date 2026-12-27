@@ -1,5 +1,5 @@
 // Instruções e formato da análise por IA (mesmas para a varredura e para o botão "Analisar com IA" no app).
-import { normalizar } from './util.js';
+import { trechoNoTexto } from './comum/prova.js';
 
 export const SISTEMA_IA = `Você faz a TRIAGEM de imóveis em leilão no Brasil para um app pessoal. Não é parecer jurídico.
 Regras:
@@ -35,19 +35,9 @@ export const SCHEMA_IA = {
 // Confere a resposta: descarta riscos cujo trecho não está no texto (a IA não pode inventar).
 export function validarIA(j, texto) {
   if (!j || typeof j !== 'object') return null;
-  const base = normalizar(texto);
-  const noTexto = (t) => {
-    const n = normalizar(t);
-    if (n.length < 12) return false;
-    if (base.includes(n)) return true;
-    // tolera pequenas diferenças: 80% das palavras em sequência curta
-    const pal = n.split(' ');
-    const meio = pal.slice(0, Math.max(4, Math.floor(pal.length * 0.6))).join(' ');
-    return base.includes(meio);
-  };
   const riscos = (Array.isArray(j.riscos) ? j.riscos : [])
     .filter((r) => r && ['alto', 'medio', 'info'].includes(r.nivel) && typeof r.titulo === 'string' && typeof r.trecho === 'string')
-    .map((r) => ({ nivel: r.nivel, titulo: r.titulo.slice(0, 120), explica: String(r.explica || '').slice(0, 400), trecho: r.trecho.slice(0, 300), conferido: noTexto(r.trecho) }))
+    .map((r) => ({ nivel: r.nivel, titulo: r.titulo.slice(0, 120), explica: String(r.explica || '').slice(0, 400), trecho: r.trecho.slice(0, 300), conferido: trechoNoTexto(r.trecho, texto) }))
     .slice(0, 12);
   const descartados = riscos.filter((r) => !r.conferido).length;
   const um = (v, ok, pad = 'nao_informado') => (ok.includes(v) ? v : pad);

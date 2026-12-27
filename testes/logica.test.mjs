@@ -174,3 +174,10 @@ test('IA: o limite do conjunto vale mais que o de cada pedido', async () => {
   assert.equal(pedidos.length, 1);
   assert.ok(Date.now() - inicio < 2000);
 });
+
+test('fila da IA: sem alerta vermelho primeiro, depois a data mais próxima, depois a nota', async () => {
+  const { ordemIA } = await import('../coletor/ia.mjs');
+  const im = (id, risco, leilao, nota) => ({ id, datas: { leilao }, analise: { risco, nota } });
+  const lista = [im('vermelho', 'vermelho', '2099-01-01', 90), im('sem-data', 'verde', null, 95), im('longe', 'amarelo', '2099-06-01', 50), im('perto', 'verde', '2099-02-01', 40), im('perto-melhor', 'verde', '2099-02-01', 80)];
+  assert.deepEqual(lista.sort(ordemIA).map((i) => i.id), ['perto-melhor', 'perto', 'longe', 'sem-data', 'vermelho']);
+});

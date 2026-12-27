@@ -449,7 +449,7 @@ function desenharFontes() {
   const st = { ok: '✅ funcionando', bloqueado: '⛔ o site recusou o acesso', erro: '⚠️ erro', suspenso: '⏸️ vendas suspensas', aguardando: '📥 aguardando a sua planilha', 'nao-rodou': '— não rodou' };
   const locais = Object.entries(E.locais);
   $('#aba-fontes').innerHTML = `
-    <div class="cartao"><p>Última varredura: <b>${ix.atualizado_em ? dataBR(ix.atualizado_em.slice(0, 10)) + ' ' + ix.atualizado_em.slice(11, 16) + ' UTC' : 'ainda não houve'}</b>. Só entram fontes oficiais; o card sempre leva ao site oficial da venda.</p></div>
+    <div class="cartao"><p>Última varredura: <b>${ix.atualizado_em ? dataBR(ix.atualizado_em.slice(0, 10)) + ' ' + ix.atualizado_em.slice(11, 16) + ' UTC' : 'ainda não houve'}</b>. Só entram fontes oficiais; o card sempre leva ao site oficial da venda.</p>${ix.ia?.faltam != null ? `<p class="cinza">Leitura pela IA: ${ix.ia.lidos} nesta varredura · ${ix.ia.faltam} na fila${ix.ia.parou ? ` · parou porque: ${esc(ix.ia.parou)}` : ''}.</p>` : ''}</div>
     ${(ix.fontes || []).map((f) => `<div class="cartao fonte"><h3>${esc(f.nome)}</h3><p>${st[f.status] || esc(f.status)}${f.quantos ? ` · ${f.quantos.toLocaleString('pt-BR')} imóveis` : ''}</p>${f.msg ? `<p class="cinza">${esc(f.msg)}</p>` : ''}<p>${link(f.site, 'abrir o site')}</p></div>`).join('')}
     <div class="cartao destaque" id="caixa">
       <h3>📥 Caixa: enviar a planilha oficial</h3>
