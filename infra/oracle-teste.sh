@@ -49,6 +49,13 @@ if [ -n "$INST" ]; then
 fi
 if [ -z "$INST" ] || [ "$INST" = "null" ]; then
   AD=$(oci iam availability-domain list -c "$T" --query 'data[0].name' --raw-output)
+  limite() { grep -qi 'too many requests\|TooManyRequests\|"status": *429' "$ERRO"; }
+  pedir() { # $1 forma, $2 config. Se a Oracle disser "Too many requests", espera 3 minutos e tenta UMA vez mais.
+    local id; id=$(tentar "$@") && { echo "$id"; return 0; }
+    limite || return 1
+    echo "   (a Oracle pediu calma: \"Too many requests\". Esperando 3 minutos para tentar uma vez mais...)" >&2
+    sleep 180; tentar "$@"
+  }
   tentar() { # $1 forma, $2 config da forma (ou vazio)
     IMG=$(oci compute image list -c "$T" --operating-system "Canonical Ubuntu" --operating-system-version "24.04" --shape "$1" --sort-by TIMECREATED --query 'data[0].id' --raw-output)
     [ -n "$IMG" ] && [ "$IMG" != "null" ] || { echo "não achei a imagem Ubuntu 24.04 para $1" >"$ERRO"; return 1; }
@@ -59,15 +66,15 @@ if [ -z "$INST" ] || [ "$INST" = "null" ]; then
   # Ambas as formas estão na lista Always Free da Oracle. A1 (ARM) pequena: 1 OCPU e 6 GB (o grátis vai até 4 OCPU e 24 GB).
   semvaga() { grep -qi 'out of host capacity\|OutOfCapacity\|LimitExceeded\|service limit' "$ERRO"; }
   motivo() { grep -o '"message": *"[^"]*"' "$ERRO" | head -1 | sed 's/"message": *//'; [ -s "$ERRO" ] && ! grep -q '"message"' "$ERRO" && head -c 300 "$ERRO"; }
-  INST=$(tentar VM.Standard.A1.Flex '{"ocpus":1,"memoryInGBs":6}') || INST=""
+  INST=$(pedir VM.Standard.A1.Flex '{"ocpus":1,"memoryInGBs":6}') || INST=""
   INST=$(echo "$INST" | grep -o 'ocid1\.instance[^ ]*' | head -1)
   if [ -z "$INST" ]; then
-    semvaga || pare "a Oracle recusou criar o servidor A1. Motivo dado por ela: $(motivo)"
-    echo "   (A1 sem vaga em São Paulo agora: $(motivo); tentando a forma grátis E2.1.Micro)"
-    INST=$(tentar VM.Standard.E2.1.Micro "") || INST=""
+    semvaga || limite || pare "a Oracle recusou criar o servidor A1. Motivo dado por ela: $(motivo)"
+    echo "   (A1 recusado agora: $(motivo); tentando a forma grátis E2.1.Micro)"
+    INST=$(pedir VM.Standard.E2.1.Micro "") || INST=""
     INST=$(echo "$INST" | grep -o 'ocid1\.instance[^ ]*' | head -1)
     if [ -z "$INST" ]; then
-      semvaga && pare "a Oracle não tem vaga grátis em São Paulo agora ($(motivo)). É comum: tente de novo mais tarde, colando a mesma linha."
+      { semvaga || limite; } && pare "a Oracle não tem vaga grátis em São Paulo agora, ou pediu para esperar ($(motivo)). É comum: tente de novo daqui a 1 hora ou mais, colando a mesma linha."
       pare "a Oracle recusou criar o servidor E2.1.Micro. Motivo dado por ela: $(motivo)"
     fi
   fi
