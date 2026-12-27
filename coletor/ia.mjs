@@ -16,15 +16,19 @@ export function provedor() {
 let fetchDeTeste = null; let opcoesDeTeste = {};
 export function usarFetchDeTeste(f, opcoes = {}) { fetchDeTeste = f; opcoesDeTeste = opcoes; }
 
-export async function analisarDocumento({ titulo, texto }) {
+// Espera máxima por resposta na varredura (as que dão certo costumam levar bem menos).
+const TEMPO_RESPOSTA_MS = Number(process.env.RADAR_IA_ESPERA_MS || 90000);
+
+// `ate`: hora (em ms) em que acaba o tempo reservado para a IA nesta varredura.
+export async function analisarDocumento({ titulo, texto, ate }) {
   const p = provedor();
   if (!p) return null;
   const modelo = process.env.RADAR_MODELO || PROVEDORES[p].modeloPadrao;
   const corte = 60000;
   const usuario = `IMÓVEL / EDITAL: ${titulo}\n\nTEXTO (${texto.length > corte ? 'cortado nos primeiros ' + corte + ' caracteres' : 'completo'}):\n${texto.slice(0, corte)}`;
   // Modelo lotado: tenta de novo depois de 5 s e 15 s e, se seguir lotado, usa o próximo modelo da lista.
-  const r = await perguntarComReserva({ provedor: p, chave: chaveDe(p), modelo, ...(fetchDeTeste ? { f: fetchDeTeste } : {}) },
-    { sistema: SISTEMA_IA, usuario, schema: SCHEMA_IA, maxTokens: 6000 }, opcoesDeTeste);
+  const r = await perguntarComReserva({ provedor: p, chave: chaveDe(p), modelo, tempoMs: TEMPO_RESPOSTA_MS, ...(fetchDeTeste ? { f: fetchDeTeste } : {}) },
+    { sistema: SISTEMA_IA, usuario, schema: SCHEMA_IA, maxTokens: 6000 }, { ate, ...opcoesDeTeste });
   const v = validarIA(r.json, texto);
   return v ? { ...v, provedor: p, modelo: r.modelo, em: new Date().toISOString() } : null;
 }

@@ -15,3 +15,4 @@
 | 24/12/2026 | Login Google opcional no projeto Firebase "Radares" (ID radares ou o que o Google der), endereço radar-de-leiloes.web.app (reserva radar-leiloes.web.app), plano grátis | Pedido do Newton: cada pessoa com o próprio funil (app aberto a qualquer pessoa); projeto separado do Cofre e do Painel PJ, que também vai receber o Radar de Shows |
 | 24/12/2026 | Os dados da varredura continuam no GitHub Pages; o app no Firebase lê de lá | Sem publicar a cada varredura e sem gastar a cota de transferência do plano grátis |
 | 24/12/2026 | SDK do Firebase empacotado no próprio app (js/vendor/firebase.js) | Nenhum script de terceiros carregado no site |
+| 27/12/2026 | IA da varredura com limite: 90 s por resposta (`RADAR_IA_ESPERA_MS`) e 15 min por rodada (`RADAR_IA_MINUTOS`) | Em 25 e 26/12 a espera pela IA ocupou os 45 minutos do trabalho, e o GitHub cancelou tudo sem gravar |

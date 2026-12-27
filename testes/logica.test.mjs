@@ -148,3 +148,29 @@ test('conta: o que vai para a nuvem e como junta com o aparelho', async () => {
   const m = mesclarFunil(local, nuvem);
   assert.equal(m.a.etapa, 'visita'); assert.ok(m.b && m.c);
 });
+
+// IA que aceita o pedido e nunca responde (foi o que fez o GitHub cancelar as varreduras de 25 e 26/12/2026).
+const muda = (pedidos = []) => (url, { signal }) => new Promise((_, falha) => {
+  pedidos.push(url); signal.addEventListener('abort', () => falha(new Error('abortado')));
+});
+
+test('IA: sem resposta no tempo máximo passa direto para o próximo modelo, sem repetir', async () => {
+  const { perguntarComReserva, PROVEDORES } = await import('../js/ia.js');
+  const pedidos = [];
+  await assert.rejects(perguntarComReserva({ provedor: 'gemini', chave: 'x', f: muda(pedidos), tempoMs: 20 }, { sistema: 's', usuario: 'u', schema: {} }), (e) => e.sobrecarga === true);
+  assert.equal(pedidos.length, PROVEDORES.gemini.modelos.length);
+});
+
+test('IA: resposta que começa e trava no meio também estoura o tempo', async () => {
+  const { chamar } = await import('../js/ia.js');
+  const f = async (url, { signal }) => new Response(new ReadableStream({ start(c) { signal.addEventListener('abort', () => c.error(new Error('abortado'))); } }));
+  await assert.rejects(chamar({ provedor: 'gemini', chave: 'x', sistema: 's', usuario: 'u', f, tempoMs: 20 }), (e) => e.demorou === true);
+});
+
+test('IA: o limite do conjunto vale mais que o de cada pedido', async () => {
+  const { perguntarComReserva } = await import('../js/ia.js');
+  const pedidos = []; const inicio = Date.now();
+  await assert.rejects(perguntarComReserva({ provedor: 'gemini', chave: 'x', f: muda(pedidos), tempoMs: 60000 }, { sistema: 's', usuario: 'u', schema: {} }, { ate: Date.now() + 40 }), (e) => e.sobrecarga === true);
+  assert.equal(pedidos.length, 1);
+  assert.ok(Date.now() - inicio < 2000);
+});

@@ -27,6 +27,8 @@ const SEM_AVISOS = Boolean(arg('sem-avisos'));
 const MAX_DETALHES = Number(process.env.MAX_DETALHES || 600);
 const MAX_EDITAIS = Number(process.env.MAX_EDITAIS || 15);
 const MAX_IA = Number(process.env.MAX_IA || 20);
+// Tempo total reservado para a IA. O GitHub cancela o trabalho aos 45 min sem gravar nada, então a IA para bem antes.
+const MINUTOS_IA = Number(process.env.RADAR_IA_MINUTOS || 15);
 const DIAS_GUARDAR_SAIU = 30;
 const BASE_SITE = process.env.RADAR_SITE || 'https://radar-de-leiloes.web.app/';
 
@@ -212,6 +214,8 @@ export async function varrer() {
   // Editais, análise por regras e IA.
   const cont = { editais: 0, ia: 0 };
   const prov = SEM_IA ? null : provedor();
+  const inicioIA = Date.now(); const ateIA = inicioIA + MINUTOS_IA * 60000;
+  let lidosIA = 0;
   await mkdir(join(DATA, 'ia'), { recursive: true });
   const fila = [...final.values()].filter((im) => !im.saiu_em).sort((a, b) => (a.fonte === 'caixa') - (b.fonte === 'caixa'));
   for (const im of fila) {
@@ -223,11 +227,11 @@ export async function varrer() {
     const chaveIA = im.edital_id || im.id;
     const arqIA = join(DATA, 'ia', `${chaveIA}.json`);
     if (existsSync(arqIA)) im.ia = await lerJSON(arqIA, null);
-    else if (prov && cont.ia < MAX_IA && texto.length >= 400) {
+    else if (prov && cont.ia < MAX_IA && Date.now() < ateIA && texto.length >= 400) {
       cont.ia++;
       try {
-        const r = await analisarDocumento({ titulo: `${im.titulo} – ${im.modalidade}`, texto });
-        if (r) { await gravarJSON(arqIA, r); im.ia = r; }
+        const r = await analisarDocumento({ titulo: `${im.titulo} – ${im.modalidade}`, texto, ate: ateIA });
+        if (r) { await gravarJSON(arqIA, r); im.ia = r; lidosIA++; }
       } catch (e) {
         rel.avisos.push(`IA (${prov}) em ${chaveIA}: ${e.message}`);
         // Cota esgotada ou todos os modelos lotados: para a IA nesta rodada (os que faltam ficam para a próxima).
@@ -238,6 +242,8 @@ export async function varrer() {
     else if (im.ia?.riscos?.some((r) => r.nivel === 'medio')) im.analise.risco_ia = 'amarelo';
     if (im.texto === im.descricao) delete im.texto;
   }
+
+  if (prov) log(`→ IA (${prov}): ${lidosIA} imóvel(is) lido(s) em ${Math.round((Date.now() - inicioIA) / 1000)} s`);
 
   // Grava por UF.
   await mkdir(join(DATA, 'imoveis'), { recursive: true });
