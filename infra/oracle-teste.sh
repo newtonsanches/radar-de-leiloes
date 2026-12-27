@@ -35,7 +35,14 @@ echo "2/6 Chave de acesso (fica só no seu Cloud Shell)..."
 [ -s $CHAVE.pub ] || pare "a chave de acesso não foi criada ($CHAVE.pub)"
 
 echo "3/6 Servidor grátis..."
-INST=$(oci compute instance list -c "$T" --display-name $NOME --lifecycle-state RUNNING --query 'data[0].id' --raw-output 2>/dev/null)
+# Reaproveita um servidor já pedido antes (mesmo se a conexão caiu no meio): não cria outro.
+EXIST=$(oci compute instance list -c "$T" --display-name $NOME --query "data[?\"lifecycle-state\"!='TERMINATED' && \"lifecycle-state\"!='TERMINATING'] | [0].[id,\"lifecycle-state\"]" --output text 2>/dev/null)
+INST=$(echo "$EXIST" | awk '{print $1}' | grep '^ocid1\.instance' || true)
+if [ -n "$INST" ]; then
+  EST=$(echo "$EXIST" | awk '{print $2}'); echo "   Já existe um servidor (estado: $EST). Usando esse."
+  [ "$EST" = STOPPED ] && oci compute instance action --instance-id "$INST" --action START >/dev/null
+  oci compute instance get --instance-id "$INST" --wait-for-state RUNNING --max-wait-seconds 900 >/dev/null 2>"$ERRO" || pare "o servidor não ligou. Motivo: $(head -c 300 "$ERRO")"
+fi
 if [ -z "$INST" ] || [ "$INST" = "null" ]; then
   AD=$(oci iam availability-domain list -c "$T" --query 'data[0].name' --raw-output)
   tentar() { # $1 forma, $2 config da forma (ou vazio)
@@ -43,7 +50,7 @@ if [ -z "$INST" ] || [ "$INST" = "null" ]; then
     [ -n "$IMG" ] && [ "$IMG" != "null" ] || { echo "não achei a imagem Ubuntu 24.04 para $1" >"$ERRO"; return 1; }
     oci compute instance launch -c "$T" --availability-domain "$AD" --shape "$1" ${2:+--shape-config "$2"} \
       --image-id "$IMG" --subnet-id "$SUB" --assign-public-ip true --display-name $NOME \
-      --ssh-authorized-keys-file $CHAVE.pub --wait-for-state RUNNING --query 'data.id' --raw-output 2>"$ERRO"
+      --ssh-authorized-keys-file $CHAVE.pub --query 'data.id' --raw-output 2>"$ERRO"
   }
   # Ambas as formas estão na lista Always Free da Oracle. A1 (ARM) pequena: 1 OCPU e 6 GB (o grátis vai até 4 OCPU e 24 GB).
   semvaga() { grep -qi 'out of host capacity\|OutOfCapacity\|LimitExceeded\|service limit' "$ERRO"; }
@@ -61,6 +68,8 @@ if [ -z "$INST" ] || [ "$INST" = "null" ]; then
     fi
   fi
 fi
+echo "   Esperando o servidor ficar pronto (se a conexão cair, cole a mesma linha: ele continua daqui)..."
+oci compute instance get --instance-id "$INST" --wait-for-state RUNNING --max-wait-seconds 900 >/dev/null 2>"$ERRO" || pare "o servidor não ligou. Motivo: $(head -c 300 "$ERRO")"
 IP=$(oci compute instance list-vnics --instance-id "$INST" --query 'data[0]."public-ip"' --raw-output)
 echo "   Servidor: $IP"
 
