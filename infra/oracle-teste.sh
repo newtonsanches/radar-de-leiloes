@@ -4,6 +4,8 @@
 # Rodar no Cloud Shell da Oracle (ícone ">_" no topo do console). Pode rodar de novo: reaproveita o que já existe.
 set -uo pipefail
 NOME=radar-leiloes
+CHAVE=~/.ssh/radar-leiloes-rsa   # RSA: o Cloud Shell da Oracle roda em modo FIPS e não aceita ED25519
+ERRO=/tmp/radar-oci-erro.txt
 UA='RadarDeLeiloes/1.0 (app pessoal; +https://github.com/newtonsanches/radar-de-leiloes)'
 pare() { echo; echo "⛔ PAREI: $*"; echo "Nada foi cobrado. Mande uma foto desta tela para o Claude."; exit 1; }
 
@@ -29,7 +31,8 @@ if [ -z "$SUB" ] || [ "$SUB" = "null" ]; then
 fi
 
 echo "2/6 Chave de acesso (fica só no seu Cloud Shell)..."
-[ -f ~/.ssh/$NOME ] || ssh-keygen -q -t ed25519 -N '' -f ~/.ssh/$NOME
+[ -f $CHAVE.pub ] || ssh-keygen -q -t rsa -b 4096 -N '' -f $CHAVE || pare "não consegui gerar a chave de acesso"
+[ -s $CHAVE.pub ] || pare "a chave de acesso não foi criada ($CHAVE.pub)"
 
 echo "3/6 Servidor grátis..."
 INST=$(oci compute instance list -c "$T" --display-name $NOME --lifecycle-state RUNNING --query 'data[0].id' --raw-output 2>/dev/null)
@@ -37,27 +40,36 @@ if [ -z "$INST" ] || [ "$INST" = "null" ]; then
   AD=$(oci iam availability-domain list -c "$T" --query 'data[0].name' --raw-output)
   tentar() { # $1 forma, $2 config da forma (ou vazio)
     IMG=$(oci compute image list -c "$T" --operating-system "Canonical Ubuntu" --operating-system-version "24.04" --shape "$1" --sort-by TIMECREATED --query 'data[0].id' --raw-output)
-    [ -n "$IMG" ] && [ "$IMG" != "null" ] || return 1
+    [ -n "$IMG" ] && [ "$IMG" != "null" ] || { echo "não achei a imagem Ubuntu 24.04 para $1" >"$ERRO"; return 1; }
     oci compute instance launch -c "$T" --availability-domain "$AD" --shape "$1" ${2:+--shape-config "$2"} \
       --image-id "$IMG" --subnet-id "$SUB" --assign-public-ip true --display-name $NOME \
-      --ssh-authorized-keys-file ~/.ssh/$NOME.pub --wait-for-state RUNNING --query 'data.id' --raw-output
+      --ssh-authorized-keys-file $CHAVE.pub --wait-for-state RUNNING --query 'data.id' --raw-output 2>"$ERRO"
   }
   # Ambas as formas estão na lista Always Free da Oracle. A1 (ARM) pequena: 1 OCPU e 6 GB (o grátis vai até 4 OCPU e 24 GB).
+  semvaga() { grep -qi 'out of host capacity\|OutOfCapacity\|LimitExceeded\|service limit' "$ERRO"; }
+  motivo() { grep -o '"message": *"[^"]*"' "$ERRO" | head -1 | sed 's/"message": *//'; [ -s "$ERRO" ] && ! grep -q '"message"' "$ERRO" && head -c 300 "$ERRO"; }
   INST=$(tentar VM.Standard.A1.Flex '{"ocpus":1,"memoryInGBs":6}') || INST=""
+  INST=$(echo "$INST" | grep -o 'ocid1\.instance[^ ]*' | head -1)
   if [ -z "$INST" ]; then
-    echo "   (A1 sem vaga em São Paulo agora; tentando a forma grátis E2.1.Micro)"
-    INST=$(tentar VM.Standard.E2.1.Micro "") || pare "a Oracle não tem vaga grátis em São Paulo agora (\"Out of host capacity\"). É comum: tente de novo mais tarde, colando a mesma linha."
+    semvaga || pare "a Oracle recusou criar o servidor A1. Motivo dado por ela: $(motivo)"
+    echo "   (A1 sem vaga em São Paulo agora: $(motivo); tentando a forma grátis E2.1.Micro)"
+    INST=$(tentar VM.Standard.E2.1.Micro "") || INST=""
+    INST=$(echo "$INST" | grep -o 'ocid1\.instance[^ ]*' | head -1)
+    if [ -z "$INST" ]; then
+      semvaga && pare "a Oracle não tem vaga grátis em São Paulo agora ($(motivo)). É comum: tente de novo mais tarde, colando a mesma linha."
+      pare "a Oracle recusou criar o servidor E2.1.Micro. Motivo dado por ela: $(motivo)"
+    fi
   fi
 fi
 IP=$(oci compute instance list-vnics --instance-id "$INST" --query 'data[0]."public-ip"' --raw-output)
 echo "   Servidor: $IP"
 
 echo "4/6 Esperando o servidor ligar..."
-for i in $(seq 1 30); do ssh -q -o StrictHostKeyChecking=accept-new -o ConnectTimeout=5 -i ~/.ssh/$NOME ubuntu@"$IP" true && break; sleep 10; done
+for i in $(seq 1 30); do ssh -q -o StrictHostKeyChecking=accept-new -o ConnectTimeout=5 -i $CHAVE ubuntu@"$IP" true && break; sleep 10; done
 
 echo "5/6 TESTE da Caixa (1 pedido: planilha oficial de SP)..."
 echo "6/6 TESTE do BB (1 pedido: catálogo, página 1)..."
-ssh -q -i ~/.ssh/$NOME ubuntu@"$IP" "UA='$UA' bash -s" <<'TESTE'
+ssh -q -i $CHAVE ubuntu@"$IP" "UA='$UA' bash -s" <<'TESTE'
 olhar() { # $1 nome, $2 arquivo, $3 código HTTP
   if [ "$3" = "200" ] && ! grep -qiE 'captcha|radware|perfdrive|validate\.perfdrive|access denied' "$2"; then echo "   ✅ $1 ACEITOU (HTTP 200, $(wc -c <"$2") bytes)"; else echo "   ❌ $1 BARROU (HTTP $3)"; fi
   echo "   começo da resposta: $(head -c 200 "$2" | tr -d '\r' | tr '\n' ' ')"
