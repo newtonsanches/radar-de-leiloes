@@ -7,7 +7,7 @@ Situação verificada em 20/12/2026, rodando o coletor de verdade.
 | [VendasGov (SPU)](https://imoveis.vendasgov.serpro.gov.br) | Imóveis da União: leilão, concorrência e venda direta | API pública `/api/public/imoveis` (salas `leilao`, `concorrencia`, `venda`) e o detalhe de cada imóvel, com o PDF do edital | ✅ 2 imóveis |
 | [Banco do Brasil (Seu Imóvel BB)](https://www.seuimovelbb.com.br) | Venda direta e leilão de imóveis retomados pelo banco | Catálogo público (50 por página) e a ficha de cada imóvel | ✅ 453 imóveis |
 | [CEHAS – Justiça Federal de SP](https://www.jfsp.jus.br/servicos-judiciais/cehas) | Judicial: hastas públicas unificadas | Editais em PDF (`NNN-HPU-EDITAL.pdf`). Pega os lotes de imóveis, a avaliação, o lance mínimo do 2º leilão e as datas | ✅ lida, 0 imóveis: as hastas publicadas (354ª, 344ª, 343ª, 338ª) já foram encerradas |
-| [Caixa](https://venda-imoveis.caixa.gov.br/sistema/download-lista.asp) | Leilão, licitação aberta e venda direta (SFI / Lei 9.514) | Planilha oficial por estado, enviada pelo app ou pelo seu computador | ⏳ aguardando: a Caixa recusa (HTTP 403) acesso vindo da nuvem. Veja [CAIXA.md](CAIXA.md) |
+| [Caixa](https://venda-imoveis.caixa.gov.br/sistema/download-lista.asp) | Leilão, licitação aberta e venda direta (SFI / Lei 9.514) | Planilha oficial por estado, enviada pelo computador de casa (uma vez por dia) ou pelo app | ⏳ aguardando: a Caixa recusa (HTTP 403) acesso vindo da nuvem. Veja [CAIXA.md](CAIXA.md) |
 | [Emgea](https://www.emgea.gov.br) | — | Lê o comunicado da página inicial | ⏸️ vendas suspensas, segundo a própria Emgea |
 
 ## Limites conhecidos (honestos)

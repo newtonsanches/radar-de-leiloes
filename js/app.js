@@ -7,7 +7,7 @@ import { SISTEMA_IA, SCHEMA_IA, validarIA, ROTULOS_IA } from './analise-ia.js';
 import { PROVEDORES, perguntarComReserva, testarChave } from './ia.js';
 import { indiceMunicipios, acharMunicipio, ufsNoRaio } from './regiao.js';
 import { passa, ORDENS, proximaData, FILTRO_VAZIO } from './filtros.js';
-import { lerPlanilhaCaixa, decodificar, PAGINA_DOWNLOAD } from './caixa.js';
+import { lerPlanilhaCaixa, separarPorUF, decodificar, PAGINA_DOWNLOAD } from './caixa.js';
 import * as GH from './github.js';
 import * as Avisos from './avisos.js';
 import * as Conta from './conta.js';
@@ -125,8 +125,9 @@ function faltouBaixar() {
 function todosImoveis() {
   const mapa = new Map();
   for (const lista of E.dados.values()) for (const im of lista) mapa.set(im.id, im);
-  // Planilhas da Caixa enviadas neste aparelho substituem a Caixa daquela UF (são mais novas que a varredura).
+  // Planilhas da Caixa enviadas neste aparelho substituem a Caixa daquela UF, enquanto forem mais novas que a da varredura.
   for (const [uf, v] of Object.entries(E.locais)) {
+    if (Date.parse(E.indice?.caixa_datas?.[uf]) > Date.parse(v.em)) continue;
     for (const [id, im] of mapa) if (im.fonte === 'caixa' && im.uf === uf) mapa.delete(id);
     for (const im of v.imoveis) mapa.set(im.id, im);
   }
@@ -464,7 +465,7 @@ function desenharFontes() {
       ${locais.length ? `<p>Neste aparelho: ${locais.map(([uf, v]) => `<b>${uf}</b> (${v.imoveis.length}, ${dataBR(v.em.slice(0, 10))}) <button class="link" data-apagar-uf="${uf}">apagar</button>`).join(' · ')}</p>` : ''}
       ${ix.caixa_ufs?.length ? `<p>Na varredura: ${ix.caixa_ufs.join(', ')}</p>` : ''}
     </div>
-    <div class="cartao"><h3>💻 Caixa pelo seu computador (automático)</h3><p>Se preferir não baixar à mão: no seu computador, com o Node instalado, o script <code>ferramentas/baixar-caixa.mjs</code> baixa as 27 planilhas e envia para o repositório. Dá para agendar no computador (semanal). Instruções em <code>docs/CAIXA.md</code>.</p></div>
+    <div class="cartao"><h3>💻 Caixa pelo computador de casa (automático)</h3><p>Um programa no computador baixa a lista oficial uma vez por dia e envia para o Radar, sem senha da Caixa. Se a Caixa recusar, ele para e só tenta no dia seguinte. Como instalar: ${link('https://github.com/newtonsanches/radar-de-leiloes/blob/main/docs/CAIXA.md', 'passo a passo')}.</p></div>
     ${ix.emgea ? `<div class="cartao"><h3>Emgea</h3><p class="cinza">${esc(ix.emgea.texto?.slice(0, 400) || '')}</p></div>` : ''}`;
   $('#arqCaixa').onchange = (e) => receberPlanilhas([...e.target.files]);
   $$('[data-apagar-uf]').forEach((b) => { b.onclick = async () => { await idb.apagar(b.dataset.apagarUf); delete E.locais[b.dataset.apagarUf]; desenharFontes(); aplicar(); }; });
@@ -475,7 +476,8 @@ async function receberPlanilhas(arquivos) {
   const datas = {};
   for (const arq of arquivos) {
     const bytes = new Uint8Array(await arq.arrayBuffer());
-    const { imoveis, avisos } = lerPlanilhaCaixa(decodificar(bytes));
+    const texto = decodificar(bytes);
+    const { imoveis, avisos } = lerPlanilhaCaixa(texto);
     if (avisos.length && !imoveis.length) { toast(`${arq.name}: ${avisos[0]}`, 8000); continue; }
     const porUF = {};
     for (const im of imoveis) (porUF[im.uf] ||= []).push(prepararLocal(im));
@@ -484,8 +486,7 @@ async function receberPlanilhas(arquivos) {
       E.locais[uf] = v; await idb.por(uf, v); datas[uf] = v.em;
     }
     const ufs = Object.keys(porUF);
-    const nome = ufs.length === 1 ? `Lista_imoveis_${ufs[0]}.csv` : `Lista_imoveis_${arq.name.replace(/[^A-Za-z0-9_.-]/g, '')}`;
-    enviar.push({ caminho: `data/entrada/caixa/${nome}`, conteudo: bytes });
+    for (const [uf, t] of Object.entries(separarPorUF(texto))) enviar.push({ caminho: `data/entrada/caixa/Lista_imoveis_${uf}.csv`, conteudo: t });
     toast(`${arq.name}: ${imoveis.length} imóveis lidos (${ufs.join(', ')}).`);
   }
   desenharFontes(); aplicar();

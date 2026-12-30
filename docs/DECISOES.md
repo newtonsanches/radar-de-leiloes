@@ -19,3 +19,6 @@
 | 27/12/2026 | Peças comuns em `js/comum/` (IA, aviso de busca, prova de trecho), iguais às do Radar de Shows | A cópia antiga da IA já tinha ficado diferente entre os dois. Depois de mudar: copiar e rodar `node ferramentas/conferir-comum.mjs --gravar` |
 | 27/12/2026 | Fila da IA: sem alerta vermelho primeiro, depois a data mais próxima, depois a nota; até 40 leituras por varredura | A cota grátis é pequena, então a IA começa pelo que mais importa |
 | 27/12/2026 | Cota de um modelo grátis acabou: usa o próximo. IA paga nunca troca sozinha para um modelo mais caro | Aproveitar a cota sem gerar gasto que a pessoa não pediu |
+| 30/12/2026 | Caixa coletada pelo computador de casa, uma vez por dia | Decisão do Newton. A Caixa recusa servidores na nuvem |
+| 30/12/2026 | Na coleta da Caixa: identificação honesta, arquivo único antes dos 27, parada no primeiro bloqueio e nova tentativa só no dia seguinte | Regra 2 do CLAUDE.md e relato de internet de casa bloqueada após cerca de 50 pedidos |
+| 30/12/2026 | Só vão ao GitHub os estados que mudaram; token só com permissão de conteúdo, protegido pelo Windows | O repositório não incha e o token do computador faz o mínimo |

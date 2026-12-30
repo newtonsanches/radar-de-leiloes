@@ -102,20 +102,35 @@ async function doCehas(rel) {
 
 async function doCaixa(rel) {
   const pasta = join(DATA, 'entrada', 'caixa');
-  if (!existsSync(pasta)) return { imoveis: [], ufs: [] };
+  if (!existsSync(pasta)) return { imoveis: [], ufs: [], planilhas: {} };
   const datas = await lerJSON(join(pasta, 'datas.json'), {});
-  const imoveis = []; const ufs = [];
+  const coleta = await lerJSON(join(pasta, 'coleta.json'), null); // como foi a última ida do computador de casa
+  const imoveis = []; const ufs = []; const planilhas = {};
   for (const arq of (await readdir(pasta)).filter((a) => /\.csv$/i.test(a)).sort()) {
     const texto = decodificar(await readFile(join(pasta, arq)));
-    const { imoveis: lista, avisos } = lerPlanilhaCaixa(texto);
+    const { imoveis: lista, avisos, gerada_em } = lerPlanilhaCaixa(texto);
     for (const a of avisos) rel.avisos.push(`Caixa ${arq}: ${a}`);
     const uf = arq.match(/_([A-Z]{2})\.csv$/i)?.[1]?.toUpperCase();
     const ufsDoArquivo = uf && UFS.includes(uf) ? [uf] : [...new Set(lista.map((i) => i.uf))];
     ufs.push(...ufsDoArquivo);
-    imoveis.push(...lista.map((i) => ({ ...i, planilha_em: datas[uf] || null })));
+    for (const u of ufsDoArquivo) planilhas[u] = datas[u] || gerada_em || null;
+    imoveis.push(...lista.map((i) => ({ ...i, planilha_em: datas[i.uf] || gerada_em || null })));
   }
   rel.detalhes.caixa = { arquivos: ufs.length, imoveis: imoveis.length };
-  return { imoveis, ufs: [...new Set(ufs)] };
+  return { imoveis, ufs: [...new Set(ufs)], planilhas, coleta };
+}
+
+// Recado da Caixa na aba Fontes: idade das planilhas e se a coleta de casa falhou.
+export function recadoCaixa({ planilhas = {}, coleta } = {}, agora = Date.now()) {
+  const br = (iso) => String(iso).slice(0, 10).split('-').reverse().join('/');
+  const partes = [];
+  const datas = Object.values(planilhas).filter(Boolean).sort();
+  if (datas.length) {
+    partes.push(`Planilhas de ${Object.keys(planilhas).length} estado(s); a mais antiga é de ${br(datas[0])}.`);
+    if (agora - Date.parse(datas[0]) > 4 * 864e5) partes.push('⚠️ Há planilha com mais de 4 dias: imóveis podem já ter sido vendidos. Confira se o computador de casa está ligado.');
+  }
+  if (coleta && coleta.status !== 'ok') partes.push(`Última coleta do computador (${br(coleta.quando)}): ${coleta.msg}`);
+  return partes.join(' ');
 }
 
 // ---------- Editais e IA ----------
@@ -183,8 +198,8 @@ export async function varrer() {
     marca('cehas', 'ok', { quantos: 0, msg: `Nenhuma hasta futura publicada. As últimas (${rel.detalhes.cehas.encerradas.map((h) => h + 'ª').join(', ')}) já foram encerradas.` });
   }
   if (statusFontes.caixa?.status === 'ok' && !porFonte.caixa?.imoveis?.length) {
-    marca('caixa', 'aguardando', { msg: 'A Caixa recusa acesso automático pela nuvem. Envie a planilha pelo app (Fontes → Caixa) ou rode ferramentas/baixar-caixa.mjs no seu computador.' });
-  }
+    marca('caixa', 'aguardando', { msg: recadoCaixa(porFonte.caixa) || 'A Caixa recusa acesso automático pela nuvem. Envie a planilha pelo app (Fontes → Caixa) ou rode ferramentas/baixar-caixa.mjs no seu computador.' });
+  } else if (statusFontes.caixa?.status === 'ok' && porFonte.caixa) statusFontes.caixa.msg = recadoCaixa(porFonte.caixa);
 
   // Monta a lista final: o que cada fonte trouxe agora + o que ficou de fontes que falharam.
   const agora = new Map();
@@ -294,6 +309,7 @@ export async function varrer() {
     fontes: Object.values(statusFontes),
     emgea: emgeaInfo,
     ia: prov ? { provedor: prov, analisados_agora: lidosIA, ...leituraIA } : null,
+    caixa_datas: porFonte.caixa?.planilhas || indiceAnt.caixa_datas || {},
     caixa_ufs: [...new Set(ativos.filter((i) => i.fonte === 'caixa').map((i) => i.uf))].sort()
   };
   await gravarJSON(join(DATA, 'indice.json'), indice);

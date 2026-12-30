@@ -74,3 +74,55 @@ test('Caixa: arquivo que não é a planilha dá aviso claro', () => {
   assert.equal(r.imoveis.length, 0);
   assert.match(r.avisos[0], /cabeçalho/);
 });
+
+// ---------- Coleta da Caixa pelo computador de casa (rede simulada) ----------
+const CAB = 'N° do imóvel;UF;Cidade;Bairro;Endereço;Preço;Valor de avaliação;Desconto;Financiamento;Descrição;Modalidade de venda;Link de acesso';
+const linhaCx = (n, uf, extra = {}) => `${n};${uf} ;CIDADE;BAIRRO;${extra.end || 'RUA A'};${extra.preco || '64.962,97'};${extra.aval || '164.000,00'};${extra.desc || '60.39'};Sim;Casa, 0.00 de área total;Venda Online;`;
+const planilhaCx = (linhas) => new TextEncoder().encode(`\n Lista de Imóveis da Caixa;;Data de geração:;29/12/2026;;\n${CAB}\n\n${linhas.join('\n')}\n`);
+const semPausa = async () => {};
+
+test('Caixa: data de geração, UF com espaço, primeiro imóvel, aspa solta e desconto negativo', () => {
+  const r = lerPlanilhaCaixa(decodificar(planilhaCx([linhaCx(1, 'RJ'), linhaCx(2, 'RJ', { end: 'LOTE 5" A' }), linhaCx(3, 'RJ', { preco: '110,00', aval: '100,00', desc: '0.00' })])));
+  assert.deepEqual(r.avisos, []);
+  assert.equal(r.gerada_em, '2026-12-29');
+  assert.deepEqual(r.imoveis.map((i) => [i.numero, i.uf, i.preco, i.desconto_pct]), [['1', 'RJ', 64962.97, 60], ['2', 'RJ', 64962.97, 60], ['3', 'RJ', 110, -10]]);
+});
+
+test('Caixa: arquivo único do Brasil resolve com 1 pedido e é separado por estado', async () => {
+  const { coletar } = await import('../coletor/fontes/caixa.mjs');
+  const { UFS } = await import('../js/util.js');
+  const urls = [];
+  const r = await coletar({ dormir: semPausa, pedir: async (u) => { urls.push(u); return planilhaCx(UFS.flatMap((uf, i) => [linhaCx(100 + i, uf), linhaCx(200 + i, uf)])); } });
+  assert.equal(r.status, 'ok'); assert.equal(urls.length, 1); assert.equal(Object.keys(r.planilhas).length, 27);
+  assert.deepEqual(lerPlanilhaCaixa(r.planilhas.SP).imoveis.map((i) => i.uf), ['SP', 'SP']);
+});
+
+test('Caixa: recusa (403) ou página de verificação para na hora, sem insistir', async () => {
+  const { coletar } = await import('../coletor/fontes/caixa.mjs');
+  const { ErroFonte } = await import('../coletor/rede.mjs');
+  for (const responder of [() => { throw new ErroFonte('x', { status: 403, bloqueado: true }); }, () => new TextEncoder().encode('<html>Radware Captcha</html>')]) {
+    let n = 0;
+    const r = await coletar({ dormir: semPausa, pedir: async () => { n++; return responder(); } });
+    assert.equal(r.status, 'bloqueado'); assert.equal(n, 1);
+  }
+});
+
+test('Caixa: sem o arquivo único, busca por estado; bloqueio no meio guarda o que já veio', async () => {
+  const { coletar } = await import('../coletor/fontes/caixa.mjs');
+  const { ErroFonte } = await import('../coletor/rede.mjs');
+  let n = 0;
+  const r = await coletar({ dormir: semPausa, pedir: async (u) => {
+    n++;
+    if (u.includes('geral')) throw new ErroFonte('erro 404', { status: 404 });
+    if (n > 3) throw new ErroFonte('x', { status: 429, bloqueado: true });
+    return planilhaCx([linhaCx(n, u.match(/_(..)\.csv/)[1])]);
+  } });
+  assert.equal(r.status, 'bloqueado'); assert.equal(n, 4); assert.deepEqual(Object.keys(r.planilhas), ['AC', 'AL']);
+});
+
+test('Caixa: recado da aba Fontes avisa planilha velha e coleta que falhou', async () => {
+  const { recadoCaixa } = await import('../coletor/varrer.mjs');
+  const agora = Date.parse('2026-12-30T12:00:00Z');
+  assert.doesNotMatch(recadoCaixa({ planilhas: { SP: '2026-12-30T10:00:00Z' }, coleta: { status: 'ok' } }, agora), /⚠️/);
+  assert.match(recadoCaixa({ planilhas: { SP: '2026-12-20T10:00:00Z' }, coleta: { status: 'bloqueado', quando: '2026-12-30T10:00:00Z', msg: 'recusou' } }, agora), /20\/12\/2026.*⚠️.*30\/12\/2026\): recusou/);
+});
