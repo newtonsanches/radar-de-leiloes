@@ -19,3 +19,4 @@
 | 27/12/2026 | Peças comuns em `js/comum/` (IA, aviso de busca, prova de trecho), iguais às do Radar de Shows | A cópia antiga da IA já tinha ficado diferente entre os dois. Depois de mudar: copiar e rodar `node ferramentas/conferir-comum.mjs --gravar` |
 | 27/12/2026 | Fila da IA: sem alerta vermelho primeiro, depois a data mais próxima, depois a nota; até 40 leituras por varredura | A cota grátis é pequena, então a IA começa pelo que mais importa |
 | 27/12/2026 | Cota de um modelo grátis acabou: usa o próximo. IA paga nunca troca sozinha para um modelo mais caro | Aproveitar a cota sem gerar gasto que a pessoa não pediu |
+| 30/12/2026 | Banco grátis dividido com o Radar de Shows; `firestore.rules` igual nos dois repositórios; a prévia de ramo não publica mais as regras | Escolha do Newton pelo plano grátis (sem Blaze). Cada publicação troca as regras do banco inteiro, então uma versão diferente fecharia o outro app |

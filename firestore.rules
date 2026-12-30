@@ -1,22 +1,69 @@
 rules_version = '2';
-// Banco do projeto Firebase "Radares". Radar de Leilões: cada pessoa logada com Google
-// lê e grava só o próprio documento. Chaves de IA, token do GitHub e avisos nunca vêm para cá.
+// Banco grátis do projeto Firebase "Radares" (radaresss), dividido pelos dois radares.
+// ESTE ARQUIVO É IGUAL nos repositórios radar-de-shows e radar-de-leiloes: cada publicação troca as regras do banco
+// inteiro, então publicar uma versão diferente em um deles fecharia o outro.
+// - usuarios: Radar de Leilões.   - shows_*: Radar de Shows.
+// Cada pessoa logada com conta Google verificada lê e grava só o que é dela. Chaves de IA nunca vêm para cá.
 service cloud.firestore {
   match /databases/{database}/documents {
     function logado() { return request.auth != null && request.auth.token.email_verified == true; }
+    function meuEmail() { return request.auth.token.email.lower(); }
 
+    // ---------- Radar de Leilões ----------
     match /usuarios/{uid} {
       allow read, delete: if logado() && request.auth.uid == uid;
       allow create, update: if logado() && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['email', 'funil', 'filtro', 'custos', 'atualizadoEm'])
-        && request.resource.data.email == request.auth.token.email.lower()
+        && request.resource.data.email == meuEmail()
         && request.resource.data.funil is map && request.resource.data.funil.size() <= 500
         && request.resource.data.filtro is map
         && request.resource.data.custos is map && request.resource.data.custos.size() <= 10
         && request.resource.data.atualizadoEm is string && request.resource.data.atualizadoEm.size() <= 40;
     }
 
-    // Todo o resto é fechado.
+    // ---------- Radar de Shows ----------
+    // Perfil, escolhas e memória do app, para sincronizar entre aparelhos.
+    match /shows_usuarios/{uid} {
+      allow read, delete: if logado() && request.auth.uid == uid;
+      allow create, update: if logado() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['email', 'perfil', 'escolhas', 'memoria', 'cadastroFeito', 'atualizadoEm', 'aparelho'])
+        && request.resource.data.email == meuEmail()
+        && request.resource.data.perfil is map
+        && request.resource.data.escolhas is map && request.resource.data.escolhas.size() <= 2000
+        && request.resource.data.memoria is list && request.resource.data.memoria.size() <= 300
+        && request.resource.data.atualizadoEm is string && request.resource.data.atualizadoEm.size() <= 40;
+    }
+
+    // Avisos no celular: uma assinatura por aparelho.
+    match /shows_push/{id} {
+      allow read, delete: if logado() && resource.data.uid == request.auth.uid;
+      // Atualizar só o que já é seu: sem isso, quem soubesse o id trocaria o celular de outra pessoa.
+      allow create, update: if logado() && request.resource.data.uid == request.auth.uid
+        && (resource == null || resource.data.uid == request.auth.uid)
+        && request.resource.data.keys().hasOnly(['uid', 'endpoint', 'keys', 'criadoEm', 'aparelho'])
+        && request.resource.data.endpoint is string && request.resource.data.endpoint.matches('^https://.*') && request.resource.data.endpoint.size() <= 1000
+        && request.resource.data.keys is map;
+    }
+
+    // Notícias por ídolo (só a varredura grava). O id é o SHA-256 do nome: não dá para listar quais ídolos existem.
+    match /shows_noticias/{id} {
+      allow get: if logado();
+    }
+
+    // Perfil trazido do endereço anterior: só o dono daquele e-mail lê, e depois só pode marcar como já trazido.
+    match /shows_migracao/{id} {
+      allow get: if logado() && resource.data.email.lower() == meuEmail();
+      allow update: if logado() && resource.data.email.lower() == meuEmail()
+        && request.resource.data.keys().hasOnly(['trazido', 'em']) && request.resource.data.trazido == true
+        && request.resource.data.em is string && request.resource.data.em.size() <= 40;
+    }
+
+    // Conta dona do agente de compra (gravada na publicação): cada pessoa só confere a própria.
+    match /shows_donos/{id} {
+      allow get: if logado() && resource.data.email == meuEmail();
+    }
+
+    // Todo o resto (shows_config com a chave dos avisos, shows_avisos etc.) é fechado para os apps.
     match /{documento=**} { allow read, write: if false; }
   }
 }
