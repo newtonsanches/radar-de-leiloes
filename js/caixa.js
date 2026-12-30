@@ -2,9 +2,11 @@
 // A planilha tem linhas de título antes do cabeçalho e usa ";" como separador. O leitor acha o cabeçalho
 // pelo nome das colunas, então aguenta coluna nova ou fora de ordem.
 // Usado no app (quando você envia a planilha pelo celular) e na varredura.
-import { lerValor, normalizar, tipoDe } from './util.js';
+import { UFS, lerData, lerValor, normalizar, tipoDe } from './util.js';
 
 export const PAGINA_DOWNLOAD = 'https://venda-imoveis.caixa.gov.br/sistema/download-lista.asp';
+// Um arquivo só, com o Brasil inteiro. Endereço citado por outro projeto (docs/CAIXA.md), ainda não conferido por nós.
+export const URL_GERAL = 'https://venda-imoveis.caixa.gov.br/listaweb/Lista_imoveis_geral.csv';
 export const urlLista = (uf) => `https://venda-imoveis.caixa.gov.br/listaweb/Lista_imoveis_${uf}.csv`;
 export const urlImovel = (numero) => `https://venda-imoveis.caixa.gov.br/sistema/detalhe-imovel.asp?hdnOrigem=index&hdnimovel=${encodeURIComponent(numero)}`;
 
@@ -26,6 +28,47 @@ function dividir(linha, sep) {
   return campos;
 }
 
+// Aspa solta no endereço (ex.: LOTE 5" A) juntaria colunas: se faltar coluna, divide só pelo separador.
+function dividirLinha(linha, sep, colunas) {
+  const c = dividir(linha, sep);
+  return c.length < colunas && linha.includes('"') ? linha.split(sep).map((x) => x.trim()) : c;
+}
+
+// A Caixa às vezes responde "ok" com uma página de verificação ("não sou robô") no lugar da planilha.
+export function pareceBloqueio(texto) {
+  return /<html|<!doctype|captcha|radware/i.test(String(texto).slice(0, 3000));
+}
+
+function acharCabecalho(linhas) {
+  for (let i = 0; i < Math.min(linhas.length, 30); i++) {
+    const n = normalizar(linhas[i]);
+    if (/imovel/.test(n) && /cidade/.test(n) && /(preco|valor)/.test(n)) return { iCab: i, sep: linhas[i].includes(';') ? ';' : ',' };
+  }
+  return { iCab: -1, sep: ';' };
+}
+
+// Data em que a Caixa gerou a lista ("Data de geração: dd/mm/aaaa", nas linhas de título) -> "aaaa-mm-dd" ou null.
+function dataDeGeracao(titulo) {
+  return lerData(titulo.find((l) => /gerac/.test(normalizar(l))) || '');
+}
+
+// Divide uma planilha com vários estados em uma por estado, repetindo título e cabeçalho: { SP: 'texto', ... }
+export function separarPorUF(texto) {
+  const linhas = String(texto).replace(/^\uFEFF/, '').split(/\r?\n/);
+  const { iCab, sep } = acharCabecalho(linhas);
+  if (iCab < 0) return {};
+  const cab = dividir(linhas[iCab], sep).map((c) => normalizar(c));
+  const iUF = cab.findIndex((c) => COLUNAS.uf.test(c));
+  if (iUF < 0) return {};
+  const porUF = {};
+  for (const l of linhas.slice(iCab + 1)) {
+    const uf = (dividirLinha(l, sep, cab.length)[iUF] || '').toUpperCase();
+    if (UFS.includes(uf)) (porUF[uf] ||= []).push(l);
+  }
+  const topo = linhas.slice(0, iCab + 1);
+  return Object.fromEntries(Object.entries(porUF).map(([uf, ls]) => [uf, [...topo, ...ls, ''].join('\n')]));
+}
+
 const COLUNAS = {
   numero: /^n.{0,3}(do )?imovel|^numero|^codigo/,
   uf: /^uf$|^estado$/,
@@ -41,15 +84,11 @@ const COLUNAS = {
   financiamento: /financiamento/
 };
 
-// Devolve { imoveis, avisos }. Cada imóvel já vem no formato comum do app.
+// Devolve { imoveis, avisos, gerada_em }. Cada imóvel já vem no formato comum do app.
 export function lerPlanilhaCaixa(texto, { visto_em } = {}) {
   const linhas = String(texto).replace(/^\uFEFF/, '').split(/\r?\n/);
   const avisos = [];
-  let iCab = -1; let sep = ';';
-  for (let i = 0; i < Math.min(linhas.length, 30); i++) {
-    const n = normalizar(linhas[i]);
-    if (/imovel/.test(n) && /cidade/.test(n) && /(preco|valor)/.test(n)) { iCab = i; sep = linhas[i].includes(';') ? ';' : ','; break; }
-  }
+  const { iCab, sep } = acharCabecalho(linhas);
   if (iCab < 0) return { imoveis: [], avisos: ['Não achei o cabeçalho da planilha da Caixa (colunas Nº do imóvel, Cidade, Preço). O arquivo é mesmo a lista da Caixa?'] };
   const cab = dividir(linhas[iCab], sep).map((c) => normalizar(c));
   const pos = {};
@@ -60,13 +99,14 @@ export function lerPlanilhaCaixa(texto, { visto_em } = {}) {
   for (const obrig of ['numero', 'uf', 'cidade', 'preco']) if (pos[obrig] == null) avisos.push(`Coluna não encontrada: ${obrig}`);
   if (avisos.length) return { imoveis: [], avisos };
 
-  const imoveis = [];
+  const gerada_em = dataDeGeracao(linhas.slice(0, iCab));
+  const imoveis = []; let ignoradas = 0;
   for (let i = iCab + 1; i < linhas.length; i++) {
     if (!linhas[i].trim()) continue;
-    const c = dividir(linhas[i], sep);
+    const c = dividirLinha(linhas[i], sep, cab.length);
     const v = (campo) => (pos[campo] != null ? c[pos[campo]] ?? '' : '');
     const numero = v('numero').replace(/\D/g, '');
-    if (!numero) continue;
+    if (!numero) { if (c.some(Boolean)) ignoradas++; continue; }
     const preco = lerValor(v('preco'));
     const avaliacao = lerValor(v('avaliacao'));
     const descontoTxt = lerValor(v('desconto'));
@@ -85,7 +125,8 @@ export function lerPlanilhaCaixa(texto, { visto_em } = {}) {
       bairro: v('bairro'),
       endereco: v('endereco'),
       preco, avaliacao,
-      desconto_pct: descontoTxt != null ? Math.round(descontoTxt) : (preco && avaliacao ? Math.round((1 - preco / avaliacao) * 100) : null),
+      // Calculado de preço e avaliação: a coluna da Caixa mostra 0,00 quando o preço passa da avaliação.
+      desconto_pct: preco && avaliacao ? Math.round((1 - preco / avaliacao) * 100) : (descontoTxt != null ? Math.round(descontoTxt) : null),
       modalidade,
       natureza: /\bsfi\b/i.test(modalidade) ? 'extrajudicial' : 'dono',
       descricao,
@@ -96,5 +137,6 @@ export function lerPlanilhaCaixa(texto, { visto_em } = {}) {
     });
   }
   if (!imoveis.length) avisos.push('A planilha não tem nenhum imóvel.');
-  return { imoveis, avisos };
+  if (ignoradas) avisos.push(`${ignoradas} linha(s) sem número de imóvel foram ignoradas.`);
+  return { imoveis, avisos, gerada_em };
 }
