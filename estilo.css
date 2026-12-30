@@ -113,3 +113,9 @@ table.custos { width: 100%; border-collapse: collapse; margin-bottom: .6rem; }
 
 /* Link direto não esconde o cartão embaixo do topo fixo */
 .cartao { scroll-margin-top: 140px; }
+
+/* Aviso de busca (html em js/comum/busca.js) */
+.busca-andando { display: flex; gap: .6rem; align-items: center; justify-content: center; }
+.busca-giro { width: 1.1em; height: 1.1em; flex: none; border: 2px solid var(--borda); border-top-color: var(--acento); border-radius: 50%; animation: busca-giro .9s linear infinite; }
+@keyframes busca-giro { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .busca-giro { animation-duration: 4s; } }

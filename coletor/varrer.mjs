@@ -10,7 +10,7 @@ import * as bb from './fontes/bb.mjs';
 import * as cehas from './fontes/cehas.mjs';
 import * as emgea from './fontes/emgea.mjs';
 import { pedir, textoDoPdf } from './rede.mjs';
-import { analisarDocumento, provedor } from './ia.mjs';
+import { analisarDocumento, provedor, ordemIA } from './ia.mjs';
 import { lerConfig, montarAvisos, enviar } from './avisos.mjs';
 import { lerPlanilhaCaixa, decodificar, PAGINA_DOWNLOAD } from '../js/caixa.js';
 import { analisar } from '../js/analise.js';
@@ -26,7 +26,9 @@ const SEM_IA = Boolean(arg('sem-ia'));
 const SEM_AVISOS = Boolean(arg('sem-avisos'));
 const MAX_DETALHES = Number(process.env.MAX_DETALHES || 600);
 const MAX_EDITAIS = Number(process.env.MAX_EDITAIS || 15);
-const MAX_IA = Number(process.env.MAX_IA || 20);
+const MAX_IA = Number(process.env.MAX_IA || 40);
+// Tempo total reservado para a IA. O GitHub cancela o trabalho aos 45 min sem gravar nada, então a IA para bem antes.
+const MINUTOS_IA = Number(process.env.RADAR_IA_MINUTOS || 25);
 const DIAS_GUARDAR_SAIU = 30;
 const BASE_SITE = process.env.RADAR_SITE || 'https://radar-de-leiloes.web.app/';
 
@@ -212,32 +214,53 @@ export async function varrer() {
   // Editais, análise por regras e IA.
   const cont = { editais: 0, ia: 0 };
   const prov = SEM_IA ? null : provedor();
+  const inicioIA = Date.now(); const ateIA = inicioIA + MINUTOS_IA * 60000;
+  let lidosIA = 0;
   await mkdir(join(DATA, 'ia'), { recursive: true });
   const fila = [...final.values()].filter((im) => !im.saiu_em).sort((a, b) => (a.fonte === 'caixa') - (b.fonte === 'caixa'));
+  const textos = new Map();
   for (const im of fila) {
     const edital = await textoDoEdital(im, rel, cont);
     const proprio = im.texto || im.descricao || '';
     const texto = [proprio, edital || ''].filter(Boolean).join('\n\n');
     im.tem_edital_lido = Boolean(edital);
     im.analise = enxugarAnalise(analisar({ ...im, texto: proprio, texto_geral: edital || '' }));
-    const chaveIA = im.edital_id || im.id;
-    const arqIA = join(DATA, 'ia', `${chaveIA}.json`);
-    if (existsSync(arqIA)) im.ia = await lerJSON(arqIA, null);
-    else if (prov && cont.ia < MAX_IA && texto.length >= 400) {
-      cont.ia++;
-      try {
-        const r = await analisarDocumento({ titulo: `${im.titulo} – ${im.modalidade}`, texto });
-        if (r) { await gravarJSON(arqIA, r); im.ia = r; }
-      } catch (e) {
-        rel.avisos.push(`IA (${prov}) em ${chaveIA}: ${e.message}`);
-        // Cota esgotada ou todos os modelos lotados: para a IA nesta rodada (os que faltam ficam para a próxima).
-        if (e.sobrecarga || /limite|429/.test(e.message)) cont.ia = MAX_IA;
-      }
+    textos.set(im, texto);
+  }
+
+  // A IA lê depois de todos analisados pelas regras, para começar pelos imóveis que mais importam.
+  // Duas falhas seguidas em todos os modelos = o problema é da IA, não do imóvel: para por hoje.
+  const arquivoIA = (im) => join(DATA, 'ia', `${im.edital_id || im.id}.json`);
+  const esgotados = new Set(); let seguidas = 0; let parou = null;
+  const semLeitura = prov ? fila.filter((im) => textos.get(im).length >= 400 && !existsSync(arquivoIA(im))).sort(ordemIA) : [];
+  for (const im of semLeitura) {
+    if (existsSync(arquivoIA(im))) continue; // o mesmo edital já foi lido nesta rodada, por outro imóvel
+    if (cont.ia >= MAX_IA) { parou = 'limite de leituras por varredura'; break; }
+    if (Date.now() >= ateIA) { parou = 'acabou o tempo reservado'; break; }
+    cont.ia++;
+    try {
+      const r = await analisarDocumento({ titulo: `${im.titulo} – ${im.modalidade}`, texto: textos.get(im), ate: ateIA, esgotados });
+      if (r) { await gravarJSON(arquivoIA(im), r); lidosIA++; }
+      seguidas = 0;
+    } catch (e) {
+      if (Date.now() >= ateIA) { parou = 'acabou o tempo reservado'; break; }
+      seguidas++;
+      rel.avisos.push(`IA (${prov}) em ${im.edital_id || im.id}: ${e.message}`);
+      if ([401, 402, 403, 429].includes(e.status)) parou = e.status === 429 ? 'limite de uso atingido' : 'chave recusada ou sem créditos';
+      else if (seguidas >= 2) parou = 'a IA está lotada ou fora do ar';
+      if (parou) break;
     }
+  }
+  const leituraIA = prov ? { lidos: lidosIA, faltam: semLeitura.filter((im) => !existsSync(arquivoIA(im))).length, parou } : null;
+
+  for (const im of fila) {
+    if (existsSync(arquivoIA(im))) im.ia = await lerJSON(arquivoIA(im), null);
     if (im.ia?.riscos?.some((r) => r.nivel === 'alto')) im.analise.risco_ia = 'vermelho';
     else if (im.ia?.riscos?.some((r) => r.nivel === 'medio')) im.analise.risco_ia = 'amarelo';
     if (im.texto === im.descricao) delete im.texto;
   }
+
+  if (prov) log(`→ IA (${prov}): ${lidosIA} imóvel(is) lido(s) em ${Math.round((Date.now() - inicioIA) / 1000)} s`);
 
   // Grava por UF.
   await mkdir(join(DATA, 'imoveis'), { recursive: true });
@@ -270,11 +293,12 @@ export async function varrer() {
     por_fonte: Object.fromEntries(Object.keys(NOMES_FONTES).map((f) => [f, ativos.filter((i) => i.fonte === f).length])),
     fontes: Object.values(statusFontes),
     emgea: emgeaInfo,
-    ia: prov ? { provedor: prov, analisados_agora: cont.ia } : null,
+    ia: prov ? { provedor: prov, analisados_agora: lidosIA, ...leituraIA } : null,
     caixa_ufs: [...new Set(ativos.filter((i) => i.fonte === 'caixa').map((i) => i.uf))].sort()
   };
   await gravarJSON(join(DATA, 'indice.json'), indice);
   await gravarJSON(join(DATA, 'novos.json'), { em: hojeStr, ids: novos.map((n) => n.id) });
+  rel.ia = leituraIA;
   rel.fim = new Date().toISOString();
   rel.fontes = statusFontes; rel.novos = novos.length; rel.total = ativos.length; rel.push = push; rel.editais_baixados = cont.editais;
   await gravarJSON(join(DATA, 'relatorio.json'), rel);

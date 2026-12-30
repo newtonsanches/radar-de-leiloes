@@ -75,7 +75,7 @@ jobs:
           RADAR_MODELO: ${{ vars.RADAR_MODELO }}
           RADAR_SITE: ${{ vars.RADAR_SITE }}
           RADAR_FONTES: ${{ github.event_name == 'push' && 'caixa' || inputs.fontes }}
-          MAX_IA: '20'
+          MAX_IA: '40'
         run: node coletor/varrer.mjs
       - name: Gravar os dados
         if: steps.freq.outputs.rodar == 'sim'
